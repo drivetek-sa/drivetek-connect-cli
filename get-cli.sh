@@ -4,8 +4,8 @@
 # of t1nk333r/drivetek-connect-cli, checked against the release's SHA256SUMS.
 # Usage: curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh
 #
-# Options (pass after `sh -s --`, e.g. `... | sh -s -- --version 1.4`):
-#   --version <version>  Install a specific release (1.4 or dtc-cli-1.4)
+# Options (pass after `sh -s --`, e.g. `... | sh -s -- --version 1.5`):
+#   --version <version>  Install a specific release (1.5 or dtc-cli-1.5)
 #                        instead of the latest. Can also be set with
 #                        DRIVETEK_CONNECT_CLI_VERSION.
 #   --path <file>        Install to this exact path.

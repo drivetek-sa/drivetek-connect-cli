@@ -70,9 +70,9 @@ contract; a change there changes here):
 
 | OS | App | What the CLI uses |
 |---|---|---|
-| Linux | desktop 1.4+ (`drivetek-connect-client`) | daemon socket `/run/drivetek-connect-client/manager.sock` (secrets, request byte `S`), tunnel socket `/run/drivetek-connect-client/olm.sock`, accounts `~/.config/drivetek-connect-client/accounts.json`, binary `drivetek-connect-client` on `PATH` (installed check), agent name "Drivetek Connect Linux" |
+| Linux | desktop 1.5+ (`drivetek-connect-client`) | daemon socket `/run/drivetek-connect-client/manager.sock` (secrets, request byte `S`), tunnel socket `/run/drivetek-connect-client/olm.sock`, accounts `~/.config/drivetek-connect-client/accounts.json`, binary `drivetek-connect-client` on `PATH` (installed check), agent name "Drivetek Connect Linux" |
 | Windows | desktop | secrets pipe `\\.\pipe\drivetek-connect-manager-cli-secrets`, tunnel pipe `\\.\pipe\drivetek-connect-olm`, accounts `%LOCALAPPDATA%\DrivetekConnect\accounts.json`, agent name "Drivetek Connect Windows" |
-| macOS | Mac app 1.4+ | `~/Library/Application Support/DrivetekConnect/accounts.json` and the `cli.sock` beside it, agent name "Drivetek Connect macOS" |
+| macOS | Mac app 1.5+ | `~/Library/Application Support/DrivetekConnect/accounts.json` and the `cli.sock` beside it, agent name "Drivetek Connect macOS" |
 
 Upstream's Windows CLI treats `\\.\pipe\pangolin-olm` as the desktop app's
 tunnel pipe (its own tunnel listens on `\\.\pipe\pangolin-client`); the same
@@ -80,7 +80,7 @@ mapping carries over, so `defaultSocketPath` is the desktop's
 `\\.\pipe\drivetek-connect-olm` and the CLI never listens on a
 `drivetek-connect-cli-olm` pipe. The Mac app keeps its secrets in its own
 Keychain and app group (`group.sa.drivetek.connect`) and hands them over
-`cli.sock`; the CLI reads neither directly. The "1.4 or later" the CLI names
+`cli.sock`; the CLI reads neither directly. The "1.5 or later" the CLI names
 in its hints is the release in which the apps moved to these names.
 
 ## Updates
@@ -96,7 +96,7 @@ in its hints is the release in which the apps moved to these names.
   (`disable_update_check` turns it off) and print a hint; a `dev` build never
   checks.
 - `get-cli.sh` installs or updates from the same releases (the latest, or
-  `--version 1.4`) and refuses a download that `SHA256SUMS` doesn't list or
+  `--version 1.5`) and refuses a download that `SHA256SUMS` doesn't list or
   match:
   `curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh`
 - A site (`up site`) updates itself: two minutes after start and every six
@@ -115,7 +115,7 @@ in its hints is the release in which the apps moved to these names.
 ## Versions
 
 `drivetek-connect version` shows the Drivetek version and the upstream release
-this fork is rebased on, "1.4 - 0.24.3", like the other Drivetek apps
+this fork is rebased on, "1.5 - 0.24.3", like the other Drivetek apps
 (`internal/version`: `Number` from the tag, `Upstream` from `UPSTREAM_VERSION`
 through the Makefile). A plain `go build` reports `dev`. The update check
 compares `Number` with the release tags. The server sees the upstream version
@@ -125,14 +125,14 @@ CLI; the HTTP user agent carries the Drivetek version.
 ## Releasing
 
 ```sh
-git tag dtc-cli-1.4 && git push origin dtc-cli-1.4
+git tag dtc-cli-1.5 && git push origin dtc-cli-1.5
 ```
 
 `drivetek-release.yml` vets and tests, builds
 `drivetek-connect_<os>_<arch>[.exe]` for linux amd64, arm64, arm32 (ARMv7),
 arm32v6, riscv64, darwin amd64, arm64 and windows amd64 (upstream's set), the
 MSI `drivetek-connect_windows_installer.msi` (version `X.Y.0`), writes
-`SHA256SUMS`, and publishes the GitHub release "Drivetek Connect CLI 1.4 -
+`SHA256SUMS`, and publishes the GitHub release "Drivetek Connect CLI 1.5 -
 0.24.3", marked latest, which is what installed CLIs and `get-cli.sh` see. A
 manual run with "publish" off makes a prerelease that nothing updates to.
 
@@ -141,7 +141,7 @@ manual run with "publish" off makes a prerelease that nothing updates to.
 - The macOS binaries are not signed or notarized (upstream signed them with
   Fossorial's Developer ID).
 - No Linux packages are built; NAMING.md expects a `drivetek-connect` package
-  at 1.4 or later that the desktop client recommends.
+  at 1.5 or later that the desktop client recommends.
 
 ## Site connectors
 
@@ -183,7 +183,7 @@ variables (`PANGOLIN_ENDPOINT`, `NEWT_*`) and their own help text.
 
 ```sh
 make build                                  # bin/drivetek-connect, version "dev - 0.24.3"
-make go-build-release VERSION=1.4           # every release binary in bin/
+make go-build-release VERSION=1.5           # every release binary in bin/
 go build ./... && go vet ./... && go test ./...
 GOOS=windows go build -o /dev/null . && GOOS=darwin go build -o /dev/null .
 make docs                                   # regenerate docs/ after changing commands

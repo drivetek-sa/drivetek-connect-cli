@@ -18,7 +18,7 @@ make build                                   # bin/drivetek-connect
 go build ./... && go vet ./... && go test ./...
 GOOS=windows go vet ./... && GOOS=darwin go vet ./...
 GOOS=windows go build -o /dev/null . && GOOS=darwin GOARCH=arm64 go build -o /dev/null .
-make go-build-release VERSION=1.4            # all release binaries in bin/
+make go-build-release VERSION=1.5            # all release binaries in bin/
 make docs                                    # after changing any command or flag
 sh scripts/test-get-cli.sh                   # installer platform detection
 ```
