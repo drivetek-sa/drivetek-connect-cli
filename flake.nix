@@ -1,5 +1,5 @@
 {
-  description = "pangolin-cli - a VPN client for pangolin";
+  description = "drivetek-connect-cli - the Drivetek Connect CLI";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -19,9 +19,11 @@
       system: let
         pkgs = pkgsFor system;
       in rec {
-        pangolin-cli = pkgs.buildGoModule (finalAttrs: {
-          pname = "pangolin-cli";
-          version = "0.24.1";
+        drivetek-connect-cli = pkgs.buildGoModule (finalAttrs: {
+          pname = "drivetek-connect-cli";
+          # The upstream release this branch is rebased on; the Drivetek
+          # version (version.Number) stays "dev" in a Nix build.
+          version = pkgs.lib.removeSuffix "\n" (builtins.readFile ./UPSTREAM_VERSION);
           src = ./.;
 
           vendorHash = "sha256-4T2E77KufNzthvsNQAFrlq9trSnjor+W6GtRE3bFAg8=";
@@ -29,19 +31,25 @@
           ldflags = [
             "-s"
             "-w"
-            "-X github.com/fosrl/cli/internal/version.Version=${finalAttrs.version}"
+            "-X github.com/t1nk333r/drivetek-connect-cli/internal/version.Upstream=${finalAttrs.version}"
           ];
 
+          # go install names the binary after the module; the command is
+          # drivetek-connect.
+          postInstall = ''
+            mv $out/bin/drivetek-connect-cli $out/bin/drivetek-connect
+          '';
+
           meta = with pkgs.lib; {
-            description = "A VPN client for pangolin";
-            homepage = "https://github.com/fosrl/cli";
+            description = "Drivetek Connect CLI";
+            homepage = "https://github.com/t1nk333r/drivetek-connect-cli";
             license = licenses.unfree;
             maintainers = [];
-            mainProgram = "pangolin-cli";
+            mainProgram = "drivetek-connect";
           };
         });
 
-        default = pangolin-cli;
+        default = drivetek-connect-cli;
       }
     );
 

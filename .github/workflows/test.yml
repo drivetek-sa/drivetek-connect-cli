@@ -1,13 +1,16 @@
 name: Run Tests
 
+# Vets and tests the code, cross-builds every release target, and checks the
+# installer's platform detection.
+
 permissions:
   contents: read
 
 on:
   pull_request:
+  push:
     branches:
-      - main
-      - dev
+      - drivetek
 
 jobs:
   installer:
@@ -19,6 +22,27 @@ jobs:
       - name: Test installer platform detection
         run: sh scripts/test-get-cli.sh
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Vet for Windows and macOS
+        run: |
+          GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
+
   build:
     runs-on: ubuntu-latest
     strategy:
@@ -28,9 +52,11 @@ jobs:
           - go-build-release-darwin-amd64
           - go-build-release-darwin-arm64
           - go-build-release-linux-amd64
+          - go-build-release-linux-arm64
           - go-build-release-linux-arm32-v6
           - go-build-release-linux-arm32-v7
           - go-build-release-linux-riscv64
+          - go-build-release-windows-amd64
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +64,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26
+          go-version-file: go.mod
 
       - name: Build targets via `make`
         run: make ${{ matrix.target }}

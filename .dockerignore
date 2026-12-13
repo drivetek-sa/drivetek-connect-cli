@@ -1,6 +1,6 @@
 .gitignore
 .dockerignore
-pangolin-cli
+drivetek-connect
 *.json
 README.md
 Makefile

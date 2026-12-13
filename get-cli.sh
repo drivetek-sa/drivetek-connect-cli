@@ -1,11 +1,13 @@
 #!/bin/sh
 
-# Get Pangolin - Cross-platform installation script
-# Usage: curl -fsSL https://raw.githubusercontent.com/fosrl/cli/refs/heads/main/get-cli.sh | sh
+# Install the Drivetek Connect CLI (drivetek-connect) from the GitHub releases
+# of t1nk333r/drivetek-connect-cli, checked against the release's SHA256SUMS.
+# Usage: curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh
 #
-# Options (pass after `sh -s --`, e.g. `... | sh -s -- --version 0.21.0`):
-#   --version <version>  Install a specific release instead of the latest.
-#                        Can also be set with PANGOLIN_CLI_VERSION.
+# Options (pass after `sh -s --`, e.g. `... | sh -s -- --version 1.4`):
+#   --version <version>  Install a specific release (1.4 or dtc-cli-1.4)
+#                        instead of the latest. Can also be set with
+#                        DRIVETEK_CONNECT_CLI_VERSION.
 #   --path <file>        Install to this exact path.
 
 set -e
@@ -16,9 +18,10 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-# GitHub repository info
-REPO="fosrl/cli"
-RELEASE_API_URL="https://api.fossorial.io/api/v1/versions/cli"
+# GitHub repository info. Releases are tagged dtc-cli-X.Y.
+REPO="t1nk333r/drivetek-connect-cli"
+TAG_PREFIX="dtc-cli-"
+CHECKSUMS_ASSET="SHA256SUMS"
 
 # Output helpers
 print_status() {
@@ -46,31 +49,29 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-# Fetch the latest release info (version and asset checksums) from the
-# Fossorial API into RELEASE_INFO. Returns 1 if it isn't available.
-RELEASE_INFO=""
-fetch_release_info() {
+# Download a URL to a file with curl or wget.
+fetch() {
     if command -v curl >/dev/null 2>&1; then
-        RELEASE_INFO=$(curl -fsSL "$RELEASE_API_URL" 2>/dev/null || true)
+        curl -fsSL "$1" -o "$2"
     else
-        RELEASE_INFO=$(wget -qO- "$RELEASE_API_URL" 2>/dev/null || true)
+        wget -q "$1" -O "$2"
     fi
-    RELEASE_INFO=$(printf '%s' "$RELEASE_INFO" | tr -d '\n\r')
-    [ -n "$RELEASE_INFO" ]
 }
 
-# latestVersion from RELEASE_INFO, without a leading "v". Parsed without jq.
-release_info_version() {
-    printf '%s' "$RELEASE_INFO" |
-        sed -n 's/.*"latestVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' |
-        sed 's/^v//'
-}
-
-# Published sha256 of a release asset from RELEASE_INFO, or nothing.
-release_info_digest() {
-    asset_re=$(printf '%s' "$1" | sed 's/[][\.*^$/]/\\&/g')
-    printf '%s' "$RELEASE_INFO" |
-        sed -n "s/.*\"${asset_re}\"[[:space:]]*:[[:space:]]*\"\([0-9a-f]\{64\}\)\".*/\1/p"
+# The tag of the latest release, from where GitHub's /releases/latest
+# redirects (a plain redirect, not a rate-limited API call).
+latest_tag() {
+    latest_url="https://github.com/${REPO}/releases/latest"
+    if command -v curl >/dev/null 2>&1; then
+        effective=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$latest_url" 2>/dev/null || true)
+    else
+        effective=$(wget -q -S --spider --max-redirect=0 "$latest_url" 2>&1 |
+            sed -n 's/^ *[Ll]ocation: *//p' | tr -d '\r' | tail -n 1)
+    fi
+    case "$effective" in
+        */releases/tag/${TAG_PREFIX}*) printf '%s' "${effective##*/releases/tag/}" ;;
+        *) return 1 ;;
+    esac
 }
 
 # sha256 of a file, with whichever tool this system has.
@@ -88,23 +89,28 @@ sha256_of() {
     fi
 }
 
-# Check a downloaded file against the checksum published for its release
-# asset. Exits on a mismatch; warns and carries on when there's no published
-# checksum (pinned older version, or the API was unreachable).
+# Check a downloaded file against the release's SHA256SUMS. Exits unless
+# the checksum is listed and matches: nothing unverified is installed.
 verify_checksum() {
     checksum_file="$1"
     checksum_asset="$2"
+    sums_file="${TMP_DIR}/${CHECKSUMS_ASSET}"
 
-    checksum_expected=$(release_info_digest "$checksum_asset")
+    if ! fetch "${BASE_URL}/${CHECKSUMS_ASSET}" "$sums_file" || [ ! -s "$sums_file" ]; then
+        print_error "Failed to download ${BASE_URL}/${CHECKSUMS_ASSET}. Nothing was installed."
+        exit 1
+    fi
+
+    checksum_expected=$(awk -v f="$checksum_asset" '$2 == f || $2 == "*" f { print tolower($1); exit }' "$sums_file")
     if [ -z "$checksum_expected" ]; then
-        print_warning "No published checksum for ${checksum_asset}; skipping verification."
-        return 0
+        print_error "${CHECKSUMS_ASSET} of ${TAG} does not list ${checksum_asset}. Nothing was installed."
+        exit 1
     fi
 
     checksum_actual=$(sha256_of "$checksum_file" || true)
     if [ -z "$checksum_actual" ]; then
-        print_warning "No sha256 tool found (sha256sum, shasum, sha256 or openssl); skipping verification."
-        return 0
+        print_error "No sha256 tool found (sha256sum, shasum, sha256 or openssl); cannot verify the download."
+        exit 1
     fi
 
     if [ "$checksum_actual" != "$checksum_expected" ]; then
@@ -208,44 +214,28 @@ parse_args() {
     done
 }
 
-# Set VERSION and BASE_URL for the release to install: the requested version,
-# else the latest from the Fossorial API, else GitHub's latest release (which
-# is a plain redirect, not a rate-limited GitHub API call). RELEASE_INFO is
-# cleared unless it describes the chosen version, so its checksums are only
-# ever used for the release they belong to.
+# Set TAG, VERSION and BASE_URL for the release to install: the requested
+# version, else the latest release.
 resolve_release() {
-    latest=""
-    if fetch_release_info; then
-        latest=$(release_info_version)
-    fi
-
     if [ -n "$REQUESTED_VERSION" ]; then
-        VERSION=$(printf '%s' "$REQUESTED_VERSION" | sed 's/^v//')
+        VERSION=$(printf '%s' "$REQUESTED_VERSION" | sed "s/^${TAG_PREFIX}//; s/^v//")
         case "$VERSION" in
             ""|*[!0-9A-Za-z.+-]*)
                 print_error "Invalid version: ${REQUESTED_VERSION}"
                 exit 1
                 ;;
         esac
-        print_status "Requested version: v${VERSION}"
-        BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
-        if [ "$VERSION" != "$latest" ]; then
-            RELEASE_INFO=""
-        fi
-        return
-    fi
-
-    if [ -n "$latest" ]; then
-        VERSION="$latest"
-        print_status "Latest version: v${VERSION}"
-        BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
+        TAG="${TAG_PREFIX}${VERSION}"
+        print_status "Requested version: ${VERSION}"
     else
-        VERSION=""
-        RELEASE_INFO=""
-        print_warning "Could not get the latest version from ${RELEASE_API_URL}"
-        print_warning "Falling back to the latest release on GitHub"
-        BASE_URL="https://github.com/${REPO}/releases/latest/download"
+        if ! TAG=$(latest_tag); then
+            print_error "Could not find the latest release of ${REPO}."
+            exit 1
+        fi
+        VERSION="${TAG#"$TAG_PREFIX"}"
+        print_status "Latest version: ${VERSION}"
     fi
+    BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
 }
 
 # Returns 0 if the directory is an entry in $PATH.
@@ -256,14 +246,14 @@ dir_in_path() {
     esac
 }
 
-# Detect an existing pangolin binary location.
+# Detect an existing drivetek-connect binary location.
 # Tries unprivileged which first, then sudo which (for binaries only visible to root).
 # Returns the full path of the binary, or empty string if not found.
 detect_existing_binary() {
     existing=""
 
     # Try unprivileged which first
-    existing=$(command -v pangolin 2>/dev/null || true)
+    existing=$(command -v drivetek-connect 2>/dev/null || true)
     if [ -n "$existing" ]; then
         printf '%s' "$existing"
         return
@@ -271,7 +261,7 @@ detect_existing_binary() {
 
     # Try sudo which — some installations land in paths only root can see in $PATH
     if command -v sudo >/dev/null 2>&1; then
-        existing=$(sudo which pangolin 2>/dev/null || true)
+        existing=$(sudo which drivetek-connect 2>/dev/null || true)
         if [ -n "$existing" ]; then
             printf '%s' "$existing"
             return
@@ -338,19 +328,19 @@ restore_selinux_context() {
     fi
 }
 
-# Download and install Pangolin
-install_pangolin() {
+# Download and install drivetek-connect
+install_cli() {
     platform="$1"
     install_dir="$2"
     sudo_cmd="$3"
     custom_path="$4"
-    asset_name="pangolin-cli_${platform}"
-    final_name="pangolin"
+    asset_name="drivetek-connect_${platform}"
+    final_name="drivetek-connect"
 
     case "$platform" in
         *windows*)
             asset_name="${asset_name}.exe"
-            final_name="pangolin.exe"
+            final_name="drivetek-connect.exe"
             ;;
     esac
 
@@ -365,16 +355,12 @@ install_pangolin() {
         final_path="${install_dir}/${final_name}"
     fi
 
-    print_status "Downloading Pangolin from ${download_url}"
+    print_status "Downloading ${download_url}"
 
-    if command -v curl >/dev/null 2>&1; then
-        curl -fsSL "$download_url" -o "$temp_file" || download_failed=1
-    else
-        wget -q "$download_url" -O "$temp_file" || download_failed=1
-    fi
+    fetch "$download_url" "$temp_file" || download_failed=1
     if [ -n "${download_failed:-}" ] || [ ! -s "$temp_file" ]; then
         print_error "Failed to download ${download_url}"
-        print_error "Check that release ${VERSION:-latest} has a ${asset_name} asset."
+        print_error "Check that release ${TAG} has a ${asset_name} asset."
         exit 1
     fi
 
@@ -395,7 +381,7 @@ install_pangolin() {
 
     restore_selinux_context "$final_path" "$sudo_cmd"
 
-    print_status "Pangolin installed to ${final_path}"
+    print_status "drivetek-connect installed to ${final_path}"
 
     # Check if install directory is in PATH
     if ! dir_in_path "$install_dir"; then
@@ -414,11 +400,11 @@ verify_installation() {
         *windows*) exe_suffix=".exe" ;;
     esac
 
-    pangolin_path="${install_dir}/pangolin${exe_suffix}"
+    cli_path="${install_dir}/drivetek-connect${exe_suffix}"
 
-    if [ -x "$pangolin_path" ]; then
+    if [ -x "$cli_path" ]; then
         print_status "Installation successful!"
-        print_status "pangolin version: $("$pangolin_path" version 2>/dev/null || printf 'unknown')"
+        print_status "drivetek-connect version: $("$cli_path" version 2>/dev/null || printf 'unknown')"
         return 0
     else
         print_error "Installation failed. Binary not found or not executable."
@@ -429,7 +415,7 @@ verify_installation() {
 # Main function
 main() {
     CUSTOM_PATH=""
-    REQUESTED_VERSION="${PANGOLIN_CLI_VERSION:-}"
+    REQUESTED_VERSION="${DRIVETEK_CONNECT_CLI_VERSION:-}"
     # --path explicitly overrides everything
     parse_args "$@"
 
@@ -439,14 +425,14 @@ main() {
     fi
 
     if [ -n "$CUSTOM_PATH" ]; then
-        print_status "Installing Pangolin to ${CUSTOM_PATH}..."
+        print_status "Installing drivetek-connect to ${CUSTOM_PATH}..."
     else
-        print_status "Installing Pangolin..."
+        print_status "Installing drivetek-connect..."
     fi
 
     resolve_release
 
-    TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pangolin-cli.XXXXXX")
+    TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/drivetek-connect-cli.XXXXXX")
 
     PLATFORM=$(detect_platform)
     print_status "Detected platform: ${PLATFORM}"
@@ -458,7 +444,7 @@ main() {
         # Try to find an existing installation so we update the right place
         EXISTING_BINARY=$(detect_existing_binary)
         if [ -n "$EXISTING_BINARY" ]; then
-            print_status "Found existing Pangolin binary at ${EXISTING_BINARY}"
+            print_status "Found existing drivetek-connect binary at ${EXISTING_BINARY}"
             CUSTOM_PATH="$EXISTING_BINARY"
             INSTALL_DIR=$(dirname "$EXISTING_BINARY")
             print_status "Will update existing installation at ${INSTALL_DIR}"
@@ -475,20 +461,20 @@ main() {
         print_status "Root privileges required for installation to ${INSTALL_DIR}"
     fi
 
-    install_pangolin "$PLATFORM" "$INSTALL_DIR" "$SUDO_CMD" "$CUSTOM_PATH"
+    install_cli "$PLATFORM" "$INSTALL_DIR" "$SUDO_CMD" "$CUSTOM_PATH"
 
     if [ -n "$CUSTOM_PATH" ]; then
         if [ -x "$CUSTOM_PATH" ]; then
             print_status "Installation successful!"
-            print_status "pangolin version: $("$CUSTOM_PATH" version 2>/dev/null || printf 'unknown')"
-            print_status "Pangolin is ready to use!"
+            print_status "drivetek-connect version: $("$CUSTOM_PATH" version 2>/dev/null || printf 'unknown')"
+            print_status "drivetek-connect is ready to use!"
         else
             print_error "Installation failed. Binary not found or not executable at ${CUSTOM_PATH}."
             exit 1
         fi
     elif verify_installation "$INSTALL_DIR"; then
-        print_status "Pangolin is ready to use!"
-        print_status "Run 'pangolin --help' to get started."
+        print_status "drivetek-connect is ready to use!"
+        print_status "Run 'drivetek-connect --help' to get started."
     else
         exit 1
     fi
