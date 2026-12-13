@@ -2,9 +2,9 @@
 
 Contributions are welcome! 
 
-Please see the contribution and local development guide on the docs page before getting started:
-
-https://docs.pangolin.net/development/contributing
+This is Drivetek's fork of the upstream CLI. Please read `DRIVETEK.md` (what
+differs from upstream, building, releasing) and `CLAUDE.md` before getting
+started.
 
 ### Licensing Considerations
 

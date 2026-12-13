@@ -1,22 +1,41 @@
-# [Pangolin](https://pangolin.net) CLI
+# Drivetek Connect CLI
 
-This is the official Pangolin CLI tool.
+`drivetek-connect` is the command-line client for Drivetek Connect, Drivetek's
+self-hosted remote access server at `p.aloqaili.xyz`. It connects a machine as
+a client (`drivetek-connect up`), runs a site connector (`drivetek-connect up
+site`), opens SSH and SCP sessions to resources (`drivetek-connect ssh`), and
+can sign in with a running Drivetek Connect desktop or Mac app (companion
+mode).
 
-Since there isn't an official GUI application for Linux, this CLI serves as the official Pangolin client for Linux devices.
+Based on Pangolin by Fossorial, Inc., AGPL-3.0 ([fosrl/cli](https://github.com/fosrl/cli)).
 
-This client can be used with both:
+## Install
 
-- [Pangolin Cloud](https://app.pangolin.net/auth/signup) - Quickest and easiest way to get started using Pangolin.
-- [Self-hosted Pangolin](https://docs.pangolin.net/self-host/quick-install) - Fully self-hosted Community and Enterprise editions of Pangolin.
-
-## Download & Install
+Linux and macOS:
 
 ```bash
-curl -fsSL https://static.pangolin.net/get-cli.sh | bash
+curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh
 ```
 
-- [All Versions](https://github.com/fosrl/cli/releases) - The releases section of this repository contains release notes and download artifacts for the latest version and all older versions.
+Windows: run `drivetek-connect_windows_installer.msi` from the
+[releases](https://github.com/t1nk333r/drivetek-connect-cli/releases).
 
-## Documentation
+Every download is checked against the release's `SHA256SUMS`.
+`drivetek-connect update` updates an installed copy from the same releases.
 
-Documentation for the CLI client and all other documentation for Pangolin can be found at [docs.pangolin.net](https://docs.pangolin.net/manage/clients/install-client#pangolin-cli-linux).
+## Use
+
+```bash
+drivetek-connect login            # sign in to https://p.aloqaili.xyz (or a server of your choice)
+drivetek-connect up               # connect this machine
+drivetek-connect ssh my-server.internal
+drivetek-connect --help
+```
+
+Every command is documented in [docs/](docs/drivetek-connect.md). What this
+fork changes from upstream, how it updates and how it is released is in
+[DRIVETEK.md](DRIVETEK.md).
+
+## License
+
+AGPL-3.0; see [LICENSE](LICENSE).
