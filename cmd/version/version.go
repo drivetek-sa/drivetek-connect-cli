@@ -3,9 +3,9 @@ package version
 import (
 	"fmt"
 
-	"github.com/fosrl/cli/internal/logger"
-	versionpkg "github.com/fosrl/cli/internal/version"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	versionpkg "github.com/t1nk333r/drivetek-connect-cli/internal/version"
 )
 
 func VersionCmd() *cobra.Command {
@@ -22,7 +22,7 @@ func VersionCmd() *cobra.Command {
 }
 
 func versionMain() {
-	fmt.Println(versionpkg.Version)
+	fmt.Println(versionpkg.Display())
 
 	// Check for updates
 	latest, err := versionpkg.CheckForUpdate()
@@ -32,11 +32,11 @@ func versionMain() {
 	}
 
 	if latest != nil {
-		logger.Warning("\nA new version is available: %s (current: %s)", latest.TagName, versionpkg.Version)
+		logger.Warning("\nA new version is available: %s (current: %s)", latest.TagName, versionpkg.Display())
 		if latest.URL != "" {
 			logger.Info("Release: %s", latest.URL)
 		}
 		fmt.Println()
-		logger.Info("Run 'pangolin update' to update to the latest version")
+		logger.Info("Run 'drivetek-connect update' to update to the latest version")
 	}
 }

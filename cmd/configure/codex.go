@@ -6,11 +6,14 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/fosrl/cli/internal/logger"
 	toml "github.com/pelletier/go-toml/v2"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 )
 
-// writeCodexConfig merges a "pangolin" model provider into
+// codexProviderID is the Codex model provider writeCodexConfig adds.
+const codexProviderID = "drivetek-connect"
+
+// writeCodexConfig merges a "drivetek-connect" model provider into
 // $CODEX_HOME/config.toml (CODEX_HOME defaults to ~/.codex, matching Codex's
 // own resolution), preserving any other existing keys. NOTE: go-toml/v2
 // doesn't preserve comments/formatting on round-trip.
@@ -25,7 +28,7 @@ func writeCodexConfig(endpoint string, auth Auth) ([]string, error) {
 		return nil, err
 	}
 
-	m["model_provider"] = "pangolin"
+	m["model_provider"] = codexProviderID
 
 	providers, ok := m["model_providers"].(map[string]interface{})
 	if !ok {
@@ -33,15 +36,15 @@ func writeCodexConfig(endpoint string, auth Auth) ([]string, error) {
 		m["model_providers"] = providers
 	}
 
-	pangolin := map[string]interface{}{
-		"name":     "Pangolin AI Gateway",
+	provider := map[string]interface{}{
+		"name":     "Drivetek Connect AI Gateway",
 		"base_url": endpoint + "/v1",
 		"wire_api": "responses",
 	}
 	if auth.Mode == AuthModeKeyed {
-		pangolin["env_key"] = "PANGOLIN_API_KEY"
+		provider["env_key"] = "DRIVETEK_CONNECT_API_KEY"
 	}
-	providers["pangolin"] = pangolin
+	providers[codexProviderID] = provider
 
 	data, err := toml.Marshal(m)
 	if err != nil {
@@ -52,8 +55,8 @@ func writeCodexConfig(endpoint string, auth Auth) ([]string, error) {
 	}
 
 	if auth.Mode == AuthModeKeyed {
-		logger.Info("Codex reads its API key from the PANGOLIN_API_KEY environment variable; run:")
-		logger.Info("  %s", exportEnvVarCommand("PANGOLIN_API_KEY", auth.Key))
+		logger.Info("Codex reads its API key from the DRIVETEK_CONNECT_API_KEY environment variable; run:")
+		logger.Info("  %s", exportEnvVarCommand("DRIVETEK_CONNECT_API_KEY", auth.Key))
 	}
 
 	return []string{path}, nil
@@ -125,12 +128,12 @@ func resetCodexConfig() ([]string, error) {
 	changed := false
 	// Only clear the active provider if it's still pointing at ours - the
 	// user may have switched back to another provider by hand.
-	if m["model_provider"] == "pangolin" {
+	if m["model_provider"] == codexProviderID {
 		delete(m, "model_provider")
 		changed = true
 	}
 	if providers, ok := m["model_providers"].(map[string]interface{}); ok {
-		if deleteKey(providers, "pangolin") {
+		if deleteKey(providers, codexProviderID) {
 			changed = true
 		}
 		pruneEmptyMap(m, "model_providers")
@@ -148,8 +151,8 @@ func resetCodexConfig() ([]string, error) {
 		return nil, err
 	}
 
-	logger.Info("If you set PANGOLIN_API_KEY for Codex, unset it; run:")
-	logger.Info("  %s", unsetEnvVarCommand("PANGOLIN_API_KEY"))
+	logger.Info("If you set DRIVETEK_CONNECT_API_KEY for Codex, unset it; run:")
+	logger.Info("  %s", unsetEnvVarCommand("DRIVETEK_CONNECT_API_KEY"))
 
 	return []string{path}, nil
 }

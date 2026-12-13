@@ -31,19 +31,18 @@ var ErrElevationRequired = errors.New("this command must be run from an elevated
 // including at boot, unlike arguments passed via the SCM's separate
 // StartService parameters.
 //
-// hostMarker supervises a plain `pangolin up ...` child process; the site
+// hostMarker supervises a plain `drivetek-connect up ...` child process; the site
 // service uses it. olmHostMarker runs the command inside the service process
 // instead; the client service uses it, because olm only creates its TUN
 // interface in a process that is itself a Windows service (see
-// clientservice_windows.go). Client services installed by older versions
-// have the same marker, so they keep working after an upgrade.
+// clientservice_windows.go).
 const (
-	hostMarker    = "__pangolin-service-host"
-	olmHostMarker = "__pangolin-service-host-olm"
+	hostMarker    = "__drivetek-connect-service-host"
+	olmHostMarker = "__drivetek-connect-service-host-olm"
 )
 
 func logDir() string {
-	return filepath.Join(os.Getenv("PROGRAMDATA"), "pangolin", "logs")
+	return filepath.Join(os.Getenv("PROGRAMDATA"), "drivetek-connect-cli", "logs")
 }
 
 func logPath(name string) string {
@@ -59,7 +58,7 @@ func CheckSupported() error {
 }
 
 // Install registers a Windows Service that, on start, re-launches this
-// same pangolin executable to host the service - see MaybeRunHostedService -
+// same drivetek-connect executable to host the service - see MaybeRunHostedService -
 // which runs `spec.Args` (e.g. "up site" or "up client --attach"): as a
 // supervised child process for site, inside the service process for the
 // client. Credentials are stored in the service's registry Environment value
@@ -83,7 +82,7 @@ func Install(spec Spec) error {
 
 	if s, err := m.OpenService(spec.Name); err == nil {
 		s.Close()
-		return fmt.Errorf("service %s already exists; run 'pangolin service uninstall' first to reinstall it", spec.Name)
+		return fmt.Errorf("service %s already exists; run 'drivetek-connect service uninstall' first to reinstall it", spec.Name)
 	}
 
 	config := mgr.Config{
@@ -293,12 +292,12 @@ func MaybeRunHostedService() bool {
 
 	switch os.Args[1] {
 	case hostMarker:
-		// Supervises a plain child process running `pangolin up site` -
+		// Supervises a plain child process running `drivetek-connect up site` -
 		// exactly the same command Linux/macOS run under systemd/launchd.
 		_ = svc.Run(name, &hostedService{name: name, upArgs: upArgs})
 		return true
 	case olmHostMarker:
-		// Runs `pangolin up client --attach` through the normal CLI, the
+		// Runs `drivetek-connect up client --attach` through the normal CLI, the
 		// same command as on Linux/macOS, inside this service process.
 		if len(upArgs) == 0 {
 			upArgs = []string{"up", "client", "--attach"}
@@ -374,7 +373,7 @@ func (h *hostedService) Execute(_ []string, r <-chan svc.ChangeRequest, changes 
 // for thousands of goroutines.
 const crashExitTimeout = 30 * time.Second
 
-// supervise runs the actual `pangolin up ...` child process, restarting it
+// supervise runs the actual `drivetek-connect up ...` child process, restarting it
 // (after a short backoff) if it exits unexpectedly, until stopCh is closed.
 // This is the Windows equivalent of systemd's Restart=always / launchd's
 // KeepAlive. warn, if non-nil, reports to the Windows Event Log.

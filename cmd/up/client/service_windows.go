@@ -6,28 +6,28 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/svcmgr"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/svcmgr"
 	"golang.org/x/sys/windows/svc"
 )
 
-// runWindowsMachineClient is `pangolin up client` without --attach on
+// runWindowsMachineClient is `drivetek-connect up client` without --attach on
 // Windows. Instead of a detached subprocess it installs the client service,
-// the same one `pangolin service install client` installs, tails its logs
+// the same one `drivetek-connect service install client` installs, tails its logs
 // so the command still feels like it runs the tunnel, and removes the
-// service again on Ctrl+C. The service runs `pangolin up client --attach`
+// service again on Ctrl+C. The service runs `drivetek-connect up client --attach`
 // with upArgs, the settings this run resolved; the credentials go in the
 // service environment so they don't show up in Task Manager.
 func runWindowsMachineClient(id, secret string, upArgs []string) error {
 	envVars := map[string]string{
-		"PANGOLIN_CLIENT_ID":     id,
-		"PANGOLIN_CLIENT_SECRET": secret,
+		"DRIVETEK_CONNECT_CLIENT_ID":     id,
+		"DRIVETEK_CONNECT_CLIENT_SECRET": secret,
 	}
 
 	spec := svcmgr.Spec{
 		Name:        svcmgr.ClientServiceName,
-		DisplayName: "Pangolin Client",
-		Description: "Runs 'pangolin up client' persistently in the background",
+		DisplayName: "Drivetek Connect CLI Client",
+		Description: "Runs 'drivetek-connect up client' persistently in the background",
 		Args:        append([]string{"up", "client", "--attach"}, upArgs...),
 		EnvVars:     envVars,
 	}
@@ -38,7 +38,7 @@ func runWindowsMachineClient(id, secret string, upArgs []string) error {
 
 	logger.Success("Installed and started the %s service", svcmgr.ClientServiceName)
 	logger.Info("Press Ctrl+C to stop and remove the service.")
-	logger.Info("Use the pangolin service install client command to make it run permanently.")
+	logger.Info("Use the drivetek-connect service install client command to make it run permanently.")
 
 	// Follow blocks until interrupted (Ctrl+C/SIGTERM, handled internally
 	// by TailFile) or the log file otherwise disappears out from under it -
@@ -66,7 +66,7 @@ func requireWindowsService() error {
 		return fmt.Errorf("could not check whether this is a Windows service: %w", err)
 	}
 	if !isService {
-		return errors.New("on Windows, --attach only works under the client service; run without --attach, or use 'pangolin service install client'")
+		return errors.New("on Windows, --attach only works under the client service; run without --attach, or use 'drivetek-connect service install client'")
 	}
 	return nil
 }

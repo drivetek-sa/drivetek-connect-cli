@@ -11,7 +11,7 @@ import (
 
 // The desktop app serves secrets with a small framed protocol, the same on
 // every platform: the request is a little-endian uint32 length and the
-// Pangolin user id; the reply is a uint32 status, a uint32 length and a
+// server's user id; the reply is a uint32 status, a uint32 length and a
 // payload (secrets JSON, or an error message). Only the transport differs.
 
 const (

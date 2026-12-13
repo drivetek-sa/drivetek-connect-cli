@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/version"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/version"
 	yaml "go.yaml.in/yaml/v3"
 )
 
@@ -28,11 +28,14 @@ type ClientConfig struct {
 	CSRFToken         string
 }
 
+// defaultBaseURL is Drivetek's server, used when no host is given.
+const defaultBaseURL = "https://p.aloqaili.xyz"
+
 // NewClient creates a new API client with the provided configuration
 func NewClient(config ClientConfig) (*Client, error) {
 	baseURL := config.BaseURL
 	if baseURL == "" {
-		baseURL = "https://app.pangolin.net"
+		baseURL = defaultBaseURL
 	} else if !strings.HasPrefix(baseURL, "http") {
 		baseURL = "https://" + baseURL
 	}
@@ -661,7 +664,7 @@ func (c *Client) CheckHealth() (bool, error) {
 // normalizeBaseURL normalizes a base URL by adding protocol if missing and trimming trailing slashes
 func normalizeBaseURL(baseURL string) string {
 	if baseURL == "" {
-		baseURL = "https://app.pangolin.net"
+		baseURL = defaultBaseURL
 	}
 	if !strings.HasPrefix(baseURL, "http") {
 		baseURL = "https://" + baseURL
@@ -687,9 +690,9 @@ func buildAPIBaseURL(baseURL string) string {
 	return baseURL
 }
 
-// getUserAgent returns the user agent string formatted as "pangolin-cli-version"
+// getUserAgent returns the user agent: drivetek-connect-cli/<Drivetek version>.
 func getUserAgent(agentName string) string {
-	return fmt.Sprintf("pangolin-cli-%s", version.Version)
+	return version.UserAgent()
 }
 
 // setJSONRequestHeaders sets common headers for JSON API requests

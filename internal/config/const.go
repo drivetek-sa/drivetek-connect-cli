@@ -5,9 +5,14 @@ package config
 //
 // This value can be overridden at build time using ldflags:
 //
-//	go build -ldflags "-X github.com/fosrl/cli/internal/config.ManagedBy=<manager>"
+//	go build -ldflags "-X github.com/t1nk333r/drivetek-connect-cli/internal/config.ManagedBy=<manager>"
 var ManagedBy = "none"
 
 func IsExternallyManaged() bool {
 	return ManagedBy != "none"
 }
+
+// ConfigDirName names the CLI's directories: the per-user
+// ~/.config/drivetek-connect-cli and, on Linux, the system-wide
+// /etc/drivetek-connect-cli.
+const ConfigDirName = "drivetek-connect-cli"

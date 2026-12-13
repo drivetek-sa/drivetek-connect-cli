@@ -7,13 +7,13 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/huh"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 type AccountCmdOpts struct {
@@ -36,7 +36,7 @@ func AccountCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&opts.Account, "account", "a", "", "Account to select")
-	cmd.Flags().StringVar(&opts.Host, "host", "", "Pangolin host where account is located")
+	cmd.Flags().StringVar(&opts.Host, "host", "", "Server host where the account is located")
 
 	_ = cmd.RegisterFlagCompletionFunc("account", completeAccountFlag)
 	_ = cmd.RegisterFlagCompletionFunc("host", completeHostFlag)

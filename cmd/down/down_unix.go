@@ -3,7 +3,7 @@
 package down
 
 import (
-	"github.com/fosrl/cli/cmd/down/client"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/down/client"
 	"github.com/spf13/cobra"
 )
 

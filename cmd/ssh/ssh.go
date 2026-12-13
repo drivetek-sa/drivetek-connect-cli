@@ -5,17 +5,17 @@ import (
 	"os"
 	"strings"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 var (
 	errHostnameRequired   = errors.New("API did not return a hostname for the connection")
-	errResourceIDRequired = errors.New("Resource (alias or identifier) is required; example: pangolin ssh my-server.internal or pangolin ssh user@my-server.internal")
+	errResourceIDRequired = errors.New("Resource (alias or identifier) is required; example: drivetek-connect ssh my-server.internal or drivetek-connect ssh user@my-server.internal")
 	errNoClientRunning    = errors.New("No client is currently running. Start the client first.")
 )
 
@@ -36,9 +36,9 @@ func SSHCmd() *cobra.Command {
 		},
 		Long: `Run an SSH client in the terminal. Generates a key pair and signs it just-in-time, then connects to the target resource.
 
-By default the system OpenSSH client is used on every platform. You can pass the same options as ssh(1) after the resource name (for example port forwards: -L, -R, -D, and -N), then an optional remote command. Example: pangolin ssh <resource> -L 8080:127.0.0.1:80 -N
+By default the system OpenSSH client is used on every platform. You can pass the same options as ssh(1) after the resource name (for example port forwards: -L, -R, -D, and -N), then an optional remote command. Example: drivetek-connect ssh <resource> -L 8080:127.0.0.1:80 -N
 
-Set PANGOLIN_SSH_BINARY to the full path of ssh(1) to override PATH lookup on all platforms.`,
+Set DRIVETEK_CONNECT_SSH_BINARY to the full path of ssh(1) to override PATH lookup on all platforms.`,
 		PreRunE: func(c *cobra.Command, args []string) error {
 			if len(args) < 1 || args[0] == "" {
 				return errResourceIDRequired

@@ -3,7 +3,7 @@
 package logs
 
 import (
-	"github.com/fosrl/cli/cmd/logs/client"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/logs/client"
 	"github.com/spf13/cobra"
 )
 

@@ -6,34 +6,34 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fosrl/cli/cmd/apply"
-	"github.com/fosrl/cli/cmd/auth"
-	"github.com/fosrl/cli/cmd/auth/login"
-	"github.com/fosrl/cli/cmd/auth/logout"
-	"github.com/fosrl/cli/cmd/authdaemon"
-	companioncmd "github.com/fosrl/cli/cmd/companion"
-	configcmd "github.com/fosrl/cli/cmd/config"
-	"github.com/fosrl/cli/cmd/configure"
-	"github.com/fosrl/cli/cmd/down"
-	"github.com/fosrl/cli/cmd/list"
-	"github.com/fosrl/cli/cmd/logs"
-	"github.com/fosrl/cli/cmd/resetdns"
-	"github.com/fosrl/cli/cmd/scp"
-	selectcmd "github.com/fosrl/cli/cmd/select"
-	"github.com/fosrl/cli/cmd/service"
-	"github.com/fosrl/cli/cmd/ssh"
-	"github.com/fosrl/cli/cmd/status"
-	"github.com/fosrl/cli/cmd/up"
-	"github.com/fosrl/cli/cmd/update"
-	"github.com/fosrl/cli/cmd/version"
-	"github.com/fosrl/cli/cmd/watchdog"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/notice"
-	versionpkg "github.com/fosrl/cli/internal/version"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/apply"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/auth"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/auth/login"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/auth/logout"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/authdaemon"
+	companioncmd "github.com/t1nk333r/drivetek-connect-cli/cmd/companion"
+	configcmd "github.com/t1nk333r/drivetek-connect-cli/cmd/config"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/configure"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/down"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/list"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/logs"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/resetdns"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/scp"
+	selectcmd "github.com/t1nk333r/drivetek-connect-cli/cmd/select"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/service"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/ssh"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/status"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/up"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/update"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/version"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/watchdog"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/notice"
+	versionpkg "github.com/t1nk333r/drivetek-connect-cli/internal/version"
 )
 
 // Initialize a root Cobra command.
@@ -44,8 +44,8 @@ import (
 // state when doing doc generation.
 func RootCommand(initResources bool) (*cobra.Command, error) {
 	cmd := &cobra.Command{
-		Use:          "pangolin",
-		Short:        "Pangolin CLI",
+		Use:          "drivetek-connect",
+		Short:        "Drivetek Connect CLI",
 		SilenceUsage: true,
 		CompletionOptions: cobra.CompletionOptions{
 			HiddenDefaultCmd: true,
@@ -118,14 +118,14 @@ func RootCommand(initResources bool) (*cobra.Command, error) {
 
 func commandNeedsAuthInit(cmd *cobra.Command) bool {
 	// `up site` runs Newt standalone, exactly like the newt binary itself -
-	// it takes its own id/secret/endpoint and never needs a Pangolin
+	// it takes its own id/secret/endpoint and never needs a Drivetek Connect
 	// account or the companion daemon.
 	if cmd.Name() == "site" && commandHasAncestor(cmd, "up") {
 		return false
 	}
 	// `service` installs/manages systemd units and always takes its own
 	// id/secret/endpoint (site) or id/secret (client) explicitly, so it
-	// never needs a Pangolin account or the companion daemon either.
+	// never needs a Drivetek Connect account or the companion daemon either.
 	if cmd.Name() == "service" || commandHasAncestor(cmd, "service") {
 		return false
 	}
@@ -169,8 +169,8 @@ func commandExemptFromCompanionReady(cmd *cobra.Command) bool {
 // client credentials, by flag or by the environment variables its PreRunE
 // falls back to (which the service sets).
 func hasMachineClientCredentials(cmd *cobra.Command) bool {
-	id := os.Getenv("PANGOLIN_CLIENT_ID")
-	secret := os.Getenv("PANGOLIN_CLIENT_SECRET")
+	id := os.Getenv("DRIVETEK_CONNECT_CLIENT_ID")
+	secret := os.Getenv("DRIVETEK_CONNECT_CLIENT_SECRET")
 	if f := cmd.Flags().Lookup("id"); f != nil && f.Changed {
 		id = f.Value.String()
 	}
@@ -264,8 +264,8 @@ func mainCommandPreRun(cmd *cobra.Command, args []string) error {
 	if !cfg.DisableUpdateCheck {
 		logger.Debug("Starting update check for %q command", cmdName)
 		versionpkg.CheckForUpdateAsync(func(release *versionpkg.GitHubRelease) {
-			logger.Warning("A new version is available: %s (current: %s)", release.TagName, versionpkg.Version)
-			logger.Info("Run 'pangolin update' to update to the latest version")
+			logger.Warning("A new version is available: %s (current: %s)", release.TagName, versionpkg.Display())
+			logger.Info("Run 'drivetek-connect update' to update to the latest version")
 			fmt.Println()
 		})
 	} else {
@@ -278,9 +278,9 @@ func mainCommandPreRun(cmd *cobra.Command, args []string) error {
 // Make sure all required directories exist once
 // before executing any subcommands.
 func ensureRuntimeDirs(cfg *config.Config) {
-	configDir, err := config.GetPangolinConfigDir()
+	configDir, err := config.GetConfigDir()
 	if err != nil {
-		logger.Warning("failed to create pangolin configuration directory: %v", err)
+		logger.Warning("failed to create configuration directory: %v", err)
 	} else {
 		err = os.MkdirAll(configDir, 0o755)
 		if err != nil {

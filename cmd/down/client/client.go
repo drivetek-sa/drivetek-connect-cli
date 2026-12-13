@@ -4,10 +4,10 @@ import (
 	"errors"
 	"os"
 
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
-	"github.com/fosrl/cli/internal/tui"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/tui"
 )
 
 func ClientDownCmd() *cobra.Command {
@@ -44,7 +44,7 @@ func clientDownMain(cmd *cobra.Command) error {
 	}
 
 	if status.Agent != olm.AgentName {
-		logger.Error("Client was not started by Pangolin CLI (version: %s)", status.Version)
+		logger.Error("Client was not started by Drivetek Connect CLI (version: %s)", status.Version)
 		logger.Info("Only clients started by this CLI can be stopped using this command")
 		return err
 	}

@@ -1,8 +1,8 @@
 package utils
 
 import (
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 )
 
 // RefreshClientSettings fetches the settings the org manages for the active

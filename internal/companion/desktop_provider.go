@@ -7,14 +7,14 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
 )
 
 const accountsFileName = "accounts.json"
 
-// desktopProvider loads the session of the Pangolin desktop app (Windows,
+// desktopProvider loads the session of the Drivetek Connect desktop app (Windows,
 // Linux, or macOS). Account details live in an accounts.json of the same
 // shape; secrets use the framed protocol in secrets_desktop.go. Platforms
 // differ only in where the data lives and how secrets are fetched.

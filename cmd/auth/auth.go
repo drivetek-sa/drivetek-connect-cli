@@ -1,10 +1,10 @@
 package auth
 
 import (
-	"github.com/fosrl/cli/cmd/auth/login"
-	"github.com/fosrl/cli/cmd/auth/logout"
-	"github.com/fosrl/cli/cmd/auth/status"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/auth/login"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/auth/logout"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/auth/status"
 )
 
 func AuthCommand() *cobra.Command {

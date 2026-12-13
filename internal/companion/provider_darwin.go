@@ -5,10 +5,12 @@ package companion
 import (
 	"path/filepath"
 
-	"github.com/fosrl/cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
 )
 
-const darwinAppName = "Pangolin"
+// darwinAppName is the Mac app's Application Support folder, which holds its
+// accounts.json and the cli.sock it answers secrets requests on.
+const darwinAppName = "DrivetekConnect"
 
 func platformProvider() Provider {
 	// The original user's home, so the CLI under sudo still finds their app.

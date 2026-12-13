@@ -3,7 +3,7 @@
 package status
 
 import (
-	"github.com/fosrl/cli/cmd/status/client"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/status/client"
 	"github.com/spf13/cobra"
 )
 

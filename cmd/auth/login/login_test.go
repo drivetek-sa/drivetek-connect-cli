@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fosrl/cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
 )
 
 func TestLoginCmdRegistersOrgIDFlag(t *testing.T) {

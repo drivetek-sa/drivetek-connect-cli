@@ -6,13 +6,13 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/fingerprint"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/fingerprint"
 )
 
 // ErrSudoRequired is returned when the user needs to run the command as sudo for first-time setup
-var ErrSudoRequired = errors.New("Please rerun this command as sudo. This is a one time thing for Pangolin to setup your machine.")
+var ErrSudoRequired = errors.New("Please rerun this command as sudo. This is a one-time step for Drivetek Connect to set up your machine.")
 
 // EnsureOlmCredentials ensures that OLM credentials exist and are valid.
 // It checks if OLM credentials exist locally, verifies them on the server,

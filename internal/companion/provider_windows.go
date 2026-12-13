@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 )
 
-const windowsAppName = "Pangolin"
+// windowsAppName is the desktop app's folder in %LOCALAPPDATA%, which holds
+// its accounts.json.
+const windowsAppName = "DrivetekConnect"
 
 func platformProvider() Provider {
 	appData := os.Getenv("LOCALAPPDATA")

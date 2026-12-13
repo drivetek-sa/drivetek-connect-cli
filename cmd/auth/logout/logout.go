@@ -6,18 +6,18 @@ import (
 	"time"
 
 	"github.com/charmbracelet/huh"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
 )
 
 func LogoutCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "logout",
-		Short: "Logout from Pangolin",
+		Short: "Log out of Drivetek Connect",
 		Long:  "Logout and clear your session",
 		Run: func(cmd *cobra.Command, args []string) {
 			if err := logoutMain(cmd); err != nil {
@@ -123,7 +123,7 @@ func logoutMain(cmd *cobra.Command) error {
 	} else if account.Username != nil && *account.Username != "" {
 		displayName = *account.Username
 	}
-	logger.Success("Logged out of Pangolin account %s", displayName)
+	logger.Success("Logged out of account %s", displayName)
 
 	return nil
 }

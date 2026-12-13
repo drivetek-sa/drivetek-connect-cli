@@ -9,9 +9,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 )
 
 type ClientLogsCmdOpts struct {

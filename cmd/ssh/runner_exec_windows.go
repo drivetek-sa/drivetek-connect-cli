@@ -137,7 +137,7 @@ func writeExecKeyFilesWindows(opts RunOpts) (keyPath, certPath string, cleanup f
 	if opts.PrivateKeyPEM == "" {
 		return "", "", nil, errors.New("private key required (JIT flow)")
 	}
-	keyFile, err := os.CreateTemp("", "pangolin-ssh-key-*")
+	keyFile, err := os.CreateTemp("", "drivetek-connect-cli-ssh-key-*")
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -159,7 +159,7 @@ func writeExecKeyFilesWindows(opts RunOpts) (keyPath, certPath string, cleanup f
 	keyPath = keyFile.Name()
 
 	if opts.Certificate != "" {
-		certFile, err := os.CreateTemp("", "pangolin-ssh-cert-*")
+		certFile, err := os.CreateTemp("", "drivetek-connect-cli-ssh-cert-*")
 		if err != nil {
 			os.Remove(keyPath)
 			return "", "", nil, err

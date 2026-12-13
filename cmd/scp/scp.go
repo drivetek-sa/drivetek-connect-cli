@@ -4,19 +4,19 @@ import (
 	"errors"
 	"os"
 
-	sshcmd "github.com/fosrl/cli/cmd/ssh"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	sshcmd "github.com/t1nk333r/drivetek-connect-cli/cmd/ssh"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 var (
 	errHostnameRequired = errors.New("API did not return a hostname for the connection")
 	errNoClientRunning  = errors.New("No client is currently running. Start the client first.")
-	errScpOperands      = errors.New("scp requires at least one remote operand; example: pangolin scp ./local-file my-server.internal:/remote/path")
+	errScpOperands      = errors.New("scp requires at least one remote operand; example: drivetek-connect scp ./local-file my-server.internal:/remote/path")
 	errNoRemoteOperand  = errors.New("no remote operand found; at least one of source or destination must be a remote path (host:path or user@host:path)")
 )
 
@@ -38,11 +38,11 @@ func SCPCmd() *cobra.Command {
 Use the resource alias or identifier as the host in remote operands, exactly as you would with regular scp.
 The resource alias is resolved to the connected hostname transparently.
 Examples:
-  pangolin scp ./local-file my-server.internal:/remote/path
-  pangolin scp my-server.internal:/var/log/syslog ./syslog
-  pangolin scp -r ./dir my-server.internal:~/
+  drivetek-connect scp ./local-file my-server.internal:/remote/path
+  drivetek-connect scp my-server.internal:/var/log/syslog ./syslog
+  drivetek-connect scp -r ./dir my-server.internal:~/
 
-Set PANGOLIN_SCP_BINARY to the full path of scp(1) to override PATH lookup on all platforms.`,
+Set DRIVETEK_CONNECT_SCP_BINARY to the full path of scp(1) to override PATH lookup on all platforms.`,
 		PreRunE: func(c *cobra.Command, args []string) error {
 			// Use os.Args directly so that unknown boolean scp flags (e.g. -r,
 			// -p, -v) do not cause pflag to swallow the following operand as a

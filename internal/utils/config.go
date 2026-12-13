@@ -4,13 +4,14 @@ import (
 	"strings"
 )
 
-const defaultHostname = "app.pangolin.net"
+// DefaultHostname is Drivetek's server, the default for logins and API calls.
+const DefaultHostname = "https://p.aloqaili.xyz"
 
 // FormatHostnameBaseURL returns the hostname formatted as a base URL (with protocol, without /api/v1).
 // This is useful for constructing URLs to the web interface.
 func FormatHostnameBaseURL(hostname string) string {
 	if hostname == "" {
-		hostname = defaultHostname
+		hostname = DefaultHostname
 	}
 
 	// Ensure hostname has protocol

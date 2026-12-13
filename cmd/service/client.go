@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/svcmgr"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/svcmgr"
 )
 
 // clientServiceName identifies the background service (systemd unit,
@@ -35,22 +35,22 @@ immediately.
 
 Intended for machine clients (--id/--secret), which don't have an
 interactively logged-in user to restart them. The service runs
-'pangolin up client --attach' on every platform (on Windows inside the
+'drivetek-connect up client --attach' on every platform (on Windows inside the
 service process itself).`,
 		Run: func(cmd *cobra.Command, args []string) {
 			envVars := map[string]string{
-				"PANGOLIN_CLIENT_ID":     opts.ID,
-				"PANGOLIN_CLIENT_SECRET": opts.Secret,
-				"PANGOLIN_ENDPOINT":      opts.Endpoint,
+				"DRIVETEK_CONNECT_CLIENT_ID":     opts.ID,
+				"DRIVETEK_CONNECT_CLIENT_SECRET": opts.Secret,
+				"DRIVETEK_CONNECT_ENDPOINT":      opts.Endpoint,
 			}
 			if opts.OrgID != "" {
-				envVars["PANGOLIN_ORG"] = opts.OrgID
+				envVars["DRIVETEK_CONNECT_ORG"] = opts.OrgID
 			}
 
 			spec := svcmgr.Spec{
 				Name:        clientServiceName,
-				DisplayName: "Pangolin Client",
-				Description: "Runs 'pangolin up client' persistently in the background",
+				DisplayName: "Drivetek Connect CLI Client",
+				Description: "Runs 'drivetek-connect up client' persistently in the background",
 				// Args is the command the service supervisor runs
 				// (--attach runs in the foreground under its control, no
 				// self-detaching subprocess/TUI). Credentials always come
@@ -66,13 +66,13 @@ service process itself).`,
 			}
 
 			logger.Success("Installed and started the %s service", clientServiceName)
-			logger.Info("Check status with 'pangolin service status client' or follow logs with 'pangolin service logs client -f'")
+			logger.Info("Check status with 'drivetek-connect service status client' or follow logs with 'drivetek-connect service logs client -f'")
 		},
 	}
 
 	cmd.Flags().StringVar(&opts.ID, "id", "", "Client ID")
 	cmd.Flags().StringVar(&opts.Secret, "secret", "", "Client secret")
-	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Pangolin server endpoint")
+	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://p.aloqaili.xyz")
 	cmd.Flags().StringVar(&opts.OrgID, "org", "", "Organization ID")
 	cmd.MarkFlagRequired("id")
 	cmd.MarkFlagRequired("secret")

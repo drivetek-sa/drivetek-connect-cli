@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/sshkeys"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/sshkeys"
 )
 
 const (

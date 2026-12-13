@@ -1,10 +1,10 @@
 package selectcmd
 
 import (
-	"github.com/fosrl/cli/cmd/select/account"
-	"github.com/fosrl/cli/cmd/select/exitnode"
-	"github.com/fosrl/cli/cmd/select/org"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/select/account"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/select/exitnode"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/select/org"
 )
 
 func SelectCmd() *cobra.Command {

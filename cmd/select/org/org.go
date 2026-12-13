@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
-	"github.com/fosrl/cli/internal/tui"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/tui"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 type OrgCmdOpts struct {

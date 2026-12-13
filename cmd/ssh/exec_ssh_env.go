@@ -6,7 +6,7 @@ import (
 )
 
 // envSSHBinary overrides the ssh(1) executable used by RunExec on all platforms when non-empty.
-const envSSHBinary = "PANGOLIN_SSH_BINARY"
+const envSSHBinary = "DRIVETEK_CONNECT_SSH_BINARY"
 
 func sshBinaryFromEnv() (path string, ok bool) {
 	p := strings.TrimSpace(os.Getenv(envSSHBinary))

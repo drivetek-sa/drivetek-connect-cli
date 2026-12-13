@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"github.com/charmbracelet/huh"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/muesli/cancelreader"
 	"github.com/pkg/browser"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 type HostingOption string
@@ -80,7 +80,7 @@ func loginWithWeb(hostname string, sessionCookieName string, knownEmail string) 
 	// Create a temporary API client for login (without auth)
 	loginClient, err := api.NewClient(api.ClientConfig{
 		BaseURL:           baseURL,
-		AgentName:         "pangolin-cli",
+		AgentName:         "drivetek-connect-cli",
 		SessionCookieName: sessionCookieName,
 		CSRFToken:         "x-csrf-protection",
 	})
@@ -93,7 +93,7 @@ func loginWithWeb(hostname string, sessionCookieName string, knownEmail string) 
 
 	// Request device code
 	startReq := api.DeviceWebAuthStartRequest{
-		ApplicationName: "Pangolin CLI",
+		ApplicationName: "Drivetek Connect CLI",
 		DeviceName:      deviceName,
 	}
 
@@ -202,7 +202,7 @@ func LoginCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "login [hostname]",
-		Short: "Login to Pangolin",
+		Short: "Log in to Drivetek Connect",
 		Long:  "Interactive login to select your hosting option and configure access.",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.MaximumNArgs(1)(cmd, args); err != nil {
@@ -320,8 +320,8 @@ func loginMain(cmd *cobra.Command, opts *LoginCmdOpts) error {
 				huh.NewSelect[HostingOption]().
 					Title("Select your hosting option").
 					Options(
-						huh.NewOption("Pangolin Cloud (app.pangolin.net)", HostingOptionCloud),
-						huh.NewOption("Self-hosted or Dedicated instance", HostingOptionSelfHosted),
+						huh.NewOption("Drivetek (p.aloqaili.xyz)", HostingOptionCloud),
+						huh.NewOption("Self-hosted", HostingOptionSelfHosted),
 					).
 					Value(&hostingOption),
 			),
@@ -348,8 +348,8 @@ func loginMain(cmd *cobra.Command, opts *LoginCmdOpts) error {
 				return err
 			}
 		} else {
-			// For cloud, set the default hostname
-			hostname = "app.pangolin.net"
+			// For Drivetek, use its server
+			hostname = utils.DefaultHostname
 		}
 	}
 

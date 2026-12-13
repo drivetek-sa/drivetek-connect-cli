@@ -3,8 +3,8 @@ package notice
 import (
 	"runtime"
 
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
 )
 
 const (
@@ -14,7 +14,8 @@ const (
 	desktopClientLinuxID       = "desktop-client-available-linux-v1"
 )
 
-const downloadsURL = "https://pangolin.net/downloads"
+// downloadsURL is where the Drivetek Connect desktop app is released.
+const downloadsURL = "https://github.com/t1nk333r/drivetek-connect-desktop/releases"
 
 var registeredNotices = []Notice{
 	{
@@ -57,7 +58,7 @@ var registeredNotices = []Notice{
 
 func desktopClientLinuxLines(cfg *config.Config) []string {
 	return []string{
-		"A Pangolin desktop client is now available for Linux.",
+		"The Drivetek Connect desktop app is available for Linux.",
 		"It adds a tray icon for connecting, and the CLI can use its login.",
 		"Download it at " + downloadsURL,
 	}
@@ -67,15 +68,15 @@ func companionModeIntroLines(cfg *config.Config) []string {
 	clientName := companion.PlatformProviderName()
 
 	lines := []string{
-		"Pangolin CLI now uses companion mode with " + clientName + ".",
+		"Drivetek Connect CLI now uses companion mode with " + clientName + ".",
 		"Login, logout, and account, organization, or exit node changes are managed in " + clientName + ".",
 	}
 	if companion.RequiredDesktopAppVersion() != "" {
 		lines = append(lines, "Requires "+clientName+" version "+companion.RequiredDesktopAppVersion()+" or later.")
 	}
-	lines = append(lines, "Run 'pangolin companion status' for details.")
+	lines = append(lines, "Run 'drivetek-connect companion status' for details.")
 	if cfg.CompanionModeEnabled() {
-		lines = append(lines, "To use standalone CLI authentication, run 'pangolin companion disable'.")
+		lines = append(lines, "To use standalone CLI authentication, run 'drivetek-connect companion disable'.")
 	}
 	return lines
 }

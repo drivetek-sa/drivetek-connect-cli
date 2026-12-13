@@ -3,10 +3,11 @@ package companion
 import "runtime"
 
 const (
-	windowsMinDesktopAppVersion = "0.11.0"
-	darwinMinDesktopAppVersion  = "0.14.0"
-	// Every Pangolin Linux client release supports companion mode.
-	linuxMinDesktopAppVersion = ""
+	// The Drivetek Connect apps moved the names the CLI finds them by
+	// (sockets, folders, agent names) to their current form in 1.4.
+	windowsMinDesktopAppVersion = "1.4"
+	darwinMinDesktopAppVersion  = "1.4"
+	linuxMinDesktopAppVersion   = "1.4"
 )
 
 // RequiredDesktopAppVersion returns the minimum desktop app version required for companion mode on this platform.

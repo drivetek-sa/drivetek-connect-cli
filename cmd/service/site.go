@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/svcmgr"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/svcmgr"
 )
 
 // siteServiceName identifies the background service (systemd unit, launchd
@@ -59,12 +59,15 @@ any that are set override the file's values.`,
 			return nil
 		},
 		Run: func(cmd *cobra.Command, args []string) {
+			// NEWT_ID, NEWT_SECRET, CONFIG_FILE and the rest are newt's own
+			// environment variables, read by the embedded newt. The endpoint
+			// goes on the command line (newt's --endpoint) rather than in
+			// newt's endpoint variable; it is not secret.
 			envVars := map[string]string{}
 			for k, v := range map[string]string{
-				"NEWT_ID":           opts.ID,
-				"NEWT_SECRET":       opts.Secret,
-				"PANGOLIN_ENDPOINT": opts.Endpoint,
-				"CONFIG_FILE":       opts.ConfigFile,
+				"NEWT_ID":     opts.ID,
+				"NEWT_SECRET": opts.Secret,
+				"CONFIG_FILE": opts.ConfigFile,
 			} {
 				if v != "" {
 					envVars[k] = v
@@ -77,11 +80,16 @@ any that are set override the file's values.`,
 				envVars["DISABLE_SSH"] = "true"
 			}
 
+			siteArgs := []string{"up", "site"}
+			if opts.Endpoint != "" {
+				siteArgs = append(siteArgs, "--endpoint", opts.Endpoint)
+			}
+
 			spec := svcmgr.Spec{
 				Name:        siteServiceName,
-				DisplayName: "Pangolin Site (Newt)",
-				Description: "Runs 'pangolin up site' persistently in the background",
-				Args:        []string{"up", "site"},
+				DisplayName: "Drivetek Connect CLI Site (Newt)",
+				Description: "Runs 'drivetek-connect up site' persistently in the background",
+				Args:        siteArgs,
 				EnvVars:     envVars,
 			}
 
@@ -91,16 +99,16 @@ any that are set override the file's values.`,
 			}
 
 			logger.Success("Installed and started the %s service", siteServiceName)
-			logger.Info("Check status with 'pangolin service status site' or follow logs with 'pangolin service logs site -f'")
+			logger.Info("Check status with 'drivetek-connect service status site' or follow logs with 'drivetek-connect service logs site -f'")
 		},
 	}
 
 	cmd.Flags().StringVar(&opts.ID, "id", "", "Site ID (required unless --config-file is set)")
 	cmd.Flags().StringVar(&opts.Secret, "secret", "", "Site secret (required unless --config-file is set)")
-	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Pangolin server endpoint (required unless --config-file is set)")
-	cmd.Flags().StringVar(&opts.ConfigFile, "config-file", "", "Path to a newt config file passed through to 'pangolin up site'")
+	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://p.aloqaili.xyz (required unless --config-file is set)")
+	cmd.Flags().StringVar(&opts.ConfigFile, "config-file", "", "Path to a newt config file passed through to 'drivetek-connect up site'")
 	cmd.Flags().BoolVar(&opts.DisableClients, "disable-clients", false, "Disable accepting client connections")
-	cmd.Flags().BoolVar(&opts.DisableSSH, "disable-ssh", false, "Disable Pangolin SSH")
+	cmd.Flags().BoolVar(&opts.DisableSSH, "disable-ssh", false, "Disable SSH to this site through the server")
 
 	return cmd
 }

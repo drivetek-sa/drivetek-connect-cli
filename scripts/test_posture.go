@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/fosrl/cli/internal/fingerprint"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/fingerprint"
 )
 
 func main() {

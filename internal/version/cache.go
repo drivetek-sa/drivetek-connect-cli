@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fosrl/cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
 )
 
 const (
 	// UpdateCheckInterval is how often we check for updates
 	UpdateCheckInterval = 12 * time.Hour
 	// UpdateCheckCacheFile is the name of the cache file
-	UpdateCheckCacheFile = "pangolin-update-check.json"
+	UpdateCheckCacheFile = "drivetek-connect-cli-update-check.json"
 )
 
 // UpdateCheckCache stores the last update check information
@@ -26,11 +26,11 @@ type UpdateCheckCache struct {
 
 // getCacheFilePath returns the path to the update check cache file
 func getCacheFilePath() (string, error) {
-	pangolinDir, err := config.GetPangolinConfigDir()
+	configDir, err := config.GetConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("failed to get pangolin config directory: %w", err)
+		return "", fmt.Errorf("failed to get drivetek-connect config directory: %w", err)
 	}
-	return filepath.Join(pangolinDir, UpdateCheckCacheFile), nil
+	return filepath.Join(configDir, UpdateCheckCacheFile), nil
 }
 
 // readCache reads the update check cache from disk
@@ -104,7 +104,7 @@ func getCachedUpdateInfo() (*GitHubRelease, bool) {
 	// If we have cached info and it's recent (within interval), use it
 	if cache.LatestVersion != "" && time.Since(cache.LastCheckTime) < UpdateCheckInterval {
 		// Check if cached version is newer than current
-		comparison, err := CompareVersions(Version, cache.LatestVersion)
+		comparison, err := CompareVersions(Number, cache.LatestVersion)
 		if err == nil && comparison < 0 {
 			return &GitHubRelease{
 				TagName: cache.LatestVersion,

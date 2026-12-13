@@ -16,7 +16,7 @@ import (
 )
 
 // inProcessService is the Windows Service handler for the client service.
-// It runs `pangolin up client --attach` (upArgs) through the normal CLI, the
+// It runs `drivetek-connect up client --attach` (upArgs) through the normal CLI, the
 // same command systemd/launchd run on Linux/macOS, but inside the service
 // process rather than as a child: olm refuses to create its TUN interface
 // unless the process itself is a Windows service (see newt's
@@ -38,7 +38,7 @@ func (h *inProcessService) Execute(_ []string, r <-chan svc.ChangeRequest, chang
 	}
 
 	// A service has no console: send everything the CLI and olm print to
-	// the log file `pangolin service logs` follows, as the site service's
+	// the log file `drivetek-connect service logs` follows, as the site service's
 	// supervisor does with its child's output.
 	if err := os.MkdirAll(logDir(), 0o755); err == nil {
 		if logFile, err := os.OpenFile(logPath(h.name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {

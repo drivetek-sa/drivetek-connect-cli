@@ -10,7 +10,7 @@ import "strconv"
 // ssh(1) destination and the resolved hostname is applied with -o Hostname= (command-line
 // options take precedence over ssh_config). This lets the user's ~/.ssh/config Host
 // blocks for the alias apply (IdentityFile, User, Port, ProxyJump, ...) while the
-// connection still goes to the endpoint Pangolin resolved.
+// connection still goes to the endpoint the server resolved.
 //
 // When keyPath is empty (manual authentication: the server issued no signed
 // certificate), no identity is forced and IdentitiesOnly is not set, so ssh(1) uses

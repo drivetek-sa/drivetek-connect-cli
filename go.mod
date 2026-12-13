@@ -1,4 +1,4 @@
-module github.com/fosrl/cli
+module github.com/t1nk333r/drivetek-connect-cli
 
 go 1.26.0
 

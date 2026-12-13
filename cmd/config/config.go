@@ -7,12 +7,12 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/huh"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 func ConfigCmd() *cobra.Command {
@@ -129,7 +129,7 @@ func settingsModeMessage(cfg *config.Config, orgID string, settings *config.Clie
 		mode = "has its own config"
 	}
 	if settings != nil {
-		return fmt.Sprintf("Organization %s %s; some settings are managed by its server (see `pangolin config effective`)", orgID, mode)
+		return fmt.Sprintf("Organization %s %s; some settings are managed by its server (see `drivetek-connect config effective`)", orgID, mode)
 	}
 	return fmt.Sprintf("Organization %s %s", orgID, mode)
 }
@@ -197,10 +197,10 @@ Per-organization only:
   up.exit_node_resource_id
 
 Examples:
-  pangolin config set up.tunnel_dns true
-  pangolin config set up.upstream_dns 10.0.0.53
-  pangolin config set up.upstream_dns 10.0.0.53,10.0.0.54
-  pangolin config set up.mtu 1400 --org my-org
+  drivetek-connect config set up.tunnel_dns true
+  drivetek-connect config set up.upstream_dns 10.0.0.53
+  drivetek-connect config set up.upstream_dns 10.0.0.53,10.0.0.54
+  drivetek-connect config set up.mtu 1400 --org my-org
 `,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {

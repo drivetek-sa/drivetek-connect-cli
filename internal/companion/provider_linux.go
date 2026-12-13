@@ -9,14 +9,15 @@ import (
 	"path/filepath"
 )
 
-// The Pangolin Linux client keeps its per-user files under
-// $XDG_CONFIG_HOME/pangolin-client (normally ~/.config/pangolin-client), apart
-// from the CLI's ~/.config/pangolin.
-const linuxAppDirName = "pangolin-client"
+// The Drivetek Connect desktop app keeps its per-user files under
+// $XDG_CONFIG_HOME/drivetek-connect-client (normally
+// ~/.config/drivetek-connect-client), apart from the CLI's
+// ~/.config/drivetek-connect-cli.
+const linuxAppDirName = "drivetek-connect-client"
 
 // linuxAppBinary is the desktop client's executable, installed by its
 // deb, rpm and Arch packages.
-const linuxAppBinary = "pangolin-client"
+const linuxAppBinary = "drivetek-connect-client"
 
 func defaultDesktopDataDir() string {
 	if u := sudoUser(); u != nil {

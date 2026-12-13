@@ -1,93 +1,38 @@
 package version
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/fosrl/cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 )
 
-const (
-	// VersionsAPIURL is the Fossorial versions endpoint.
-	VersionsAPIURL = "https://api.fossorial.io/api/v1/versions"
-)
-
-// GitHubRelease represents a GitHub release
+// GitHubRelease is a newer release found by the update check.
 type GitHubRelease struct {
-	TagName string `json:"tag_name"`
-	Name    string `json:"name"`
-	URL     string `json:"html_url"`
+	TagName string // the Drivetek version, e.g. "1.5"
+	Name    string
+	URL     string // release page
 }
 
-type versionsAPIResponse struct {
-	Data struct {
-		CLI struct {
-			LatestVersion string `json:"latestVersion"`
-			ReleaseNotes  string `json:"releaseNotes"`
-		} `json:"cli"`
-	} `json:"data"`
-	Success bool `json:"success"`
-}
-
-// GetLatestRelease fetches the latest CLI release from the Fossorial versions API.
+// GetLatestRelease fetches the latest release of the fork from GitHub.
 func GetLatestRelease() (*GitHubRelease, error) {
-	logger.Debug("Checking latest CLI version from %s", VersionsAPIURL)
+	logger.Debug("Checking the latest release of %s", Repo)
 
-	client := &http.Client{
-		Timeout: 10 * time.Second,
-	}
-
-	req, err := http.NewRequest("GET", VersionsAPIURL, nil)
+	rel, err := LatestRelease(context.Background())
 	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
+		return nil, err
 	}
 
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "pangolin-cli")
+	logger.Debug("Latest release: %s", rel.Tag)
 
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch release: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("failed to fetch release: status %d, body: %s", resp.StatusCode, string(body))
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response: %w", err)
-	}
-
-	var apiResp versionsAPIResponse
-	if err := json.Unmarshal(body, &apiResp); err != nil {
-		return nil, fmt.Errorf("failed to parse response: %w", err)
-	}
-
-	if !apiResp.Success {
-		return nil, fmt.Errorf("versions API returned unsuccessful response")
-	}
-
-	if apiResp.Data.CLI.LatestVersion == "" {
-		return nil, fmt.Errorf("versions API response missing cli.latestVersion")
-	}
-
-	release := GitHubRelease{
-		TagName: apiResp.Data.CLI.LatestVersion,
-		Name:    apiResp.Data.CLI.LatestVersion,
-		URL:     apiResp.Data.CLI.ReleaseNotes,
-	}
-
-	logger.Debug("Versions API latest cli version: %s", release.TagName)
-
-	return &release, nil
+	return &GitHubRelease{
+		TagName: rel.Version,
+		Name:    rel.Tag,
+		URL:     rel.URL,
+	}, nil
 }
 
 // normalizeVersion removes 'v' prefix from version string if present
@@ -121,19 +66,26 @@ func CompareVersions(current, latest string) (int, error) {
 // CheckForUpdate checks if there's an update available
 // Returns the latest release if an update is available, nil otherwise
 func CheckForUpdate() (*GitHubRelease, error) {
+	// A dev build has no version to compare; don't spend GitHub's
+	// unauthenticated rate limit on it.
+	if Number == "dev" {
+		logger.Debug("Skipping update check for a dev build")
+		return nil, nil
+	}
+
 	latest, err := GetLatestRelease()
 	if err != nil {
 		logger.Debug("Update check failed while fetching latest version: %v", err)
 		return nil, err
 	}
 
-	comparison, err := CompareVersions(Version, latest.TagName)
+	comparison, err := CompareVersions(Number, latest.TagName)
 	if err != nil {
-		logger.Debug("Update check failed during version comparison current=%s latest=%s err=%v", Version, latest.TagName, err)
+		logger.Debug("Update check failed during version comparison current=%s latest=%s err=%v", Number, latest.TagName, err)
 		return nil, err
 	}
 
-	logger.Debug("Version comparison current=%s latest=%s result=%d", Version, latest.TagName, comparison)
+	logger.Debug("Version comparison current=%s latest=%s result=%d", Number, latest.TagName, comparison)
 
 	// If current version is less than latest, update is available
 	if comparison < 0 {

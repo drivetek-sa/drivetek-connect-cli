@@ -3,7 +3,7 @@ package configure
 import (
 	"path/filepath"
 
-	"github.com/fosrl/cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 )
 
 // writeAntigravityConfig sets "modelProvider": "gemini" in Antigravity CLI's

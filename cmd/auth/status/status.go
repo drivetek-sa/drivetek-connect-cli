@@ -5,12 +5,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 func StatusCmd() *cobra.Command {
@@ -36,7 +36,7 @@ func statusMain(cmd *cobra.Command) error {
 	if companionState.Enabled && !companionState.Active {
 		logger.Info("Status: not logged in")
 		logger.Info("Open %s to log in", companionState.ProviderName)
-		logger.Info("Or run 'pangolin companion disable' to use standalone CLI auth")
+		logger.Info("Or run 'drivetek-connect companion disable' to use standalone CLI auth")
 		return fmt.Errorf("not logged in")
 	}
 
@@ -45,9 +45,9 @@ func statusMain(cmd *cobra.Command) error {
 		logger.Info("Status: %s", err)
 		if companionState.Enabled {
 			logger.Info("Open %s to log in", companionState.ProviderName)
-			logger.Info("Or run 'pangolin companion disable' to use standalone CLI auth")
+			logger.Info("Or run 'drivetek-connect companion disable' to use standalone CLI auth")
 		} else {
-			logger.Info("Run 'pangolin login' to authenticate")
+			logger.Info("Run 'drivetek-connect login' to authenticate")
 		}
 		return err
 	}

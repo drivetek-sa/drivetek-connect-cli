@@ -9,9 +9,9 @@ import (
 	"github.com/Microsoft/go-winio"
 )
 
-const cliSecretsPipePath = `\\.\pipe\pangolin-manager-cli-secrets`
+const cliSecretsPipePath = `\\.\pipe\drivetek-connect-manager-cli-secrets`
 
-// pipeSecretsClient asks the Pangolin Manager service for secrets over its
+// pipeSecretsClient asks the Drivetek Connect Manager service for secrets over its
 // named pipe.
 type pipeSecretsClient struct {
 	pipePath string

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fosrl/cli/cmd"
 	"github.com/spf13/cobra"
 	"github.com/spf13/cobra/doc"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd"
 )
 
 const fmTemplate = `---

@@ -10,9 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/fosrl/cli/internal/logger"
 	authdaemonpkg "github.com/fosrl/newt/authdaemon"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 )
 
 const (

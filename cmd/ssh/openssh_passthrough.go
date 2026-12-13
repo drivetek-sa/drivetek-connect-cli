@@ -7,7 +7,7 @@ type SSHPassthrough struct {
 	RemoteCommand []string
 }
 
-// ParseOpenSSHPassThrough walks pass-through args (e.g. args[1:] from "pangolin ssh <res> ...").
+// ParseOpenSSHPassThrough walks pass-through args (e.g. args[1:] from "drivetek-connect ssh <res> ...").
 func ParseOpenSSHPassThrough(args []string) SSHPassthrough {
 	if len(args) == 0 {
 		return SSHPassthrough{}

@@ -4,97 +4,78 @@ package update
 
 import (
 	"bufio"
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
-	"time"
 
-	"github.com/fosrl/cli/internal/logger"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/selfupdate"
+	versionpkg "github.com/t1nk333r/drivetek-connect-cli/internal/version"
 )
 
-const windowsInstallerAssetName = "pangolin-cli_windows_installer.msi"
-const githubAPIBaseURL = "https://api.github.com"
-const versionsAPIURL = "https://api.fossorial.io/api/v1/versions"
-
-var windowsUpdateRepo = "fosrl/cli"
-
-type githubReleaseAsset struct {
-	Name string `json:"name"`
-	URL  string `json:"browser_download_url"`
-}
-
-type githubReleaseResponse struct {
-	TagName string               `json:"tag_name"`
-	HTMLURL string               `json:"html_url"`
-	Assets  []githubReleaseAsset `json:"assets"`
-}
-
-type versionsAPIResponse struct {
-	Data struct {
-		CLI struct {
-			LatestVersion string `json:"latestVersion"`
-		} `json:"cli"`
-	} `json:"data"`
-	Success bool `json:"success"`
-}
-
 func UpdateCmd() *cobra.Command {
+	var force bool
 	cmd := &cobra.Command{
 		Use:   "update",
-		Short: "Update Pangolin CLI to the latest version",
-		Long:  "Update Pangolin CLI to the latest version by downloading the new installer from GitHub",
+		Short: "Update Drivetek Connect CLI to the latest version",
+		Long: "Update Drivetek Connect CLI by downloading the latest Windows installer from GitHub (" + versionpkg.Repo + "),\n" +
+			"checked against the release's " + versionpkg.ChecksumsAsset + ", and starting it.",
 		Run: func(cmd *cobra.Command, args []string) {
-			if err := updateMain(windowsUpdateRepo); err != nil {
+			if err := updateMain(cmd.Context(), force); err != nil {
 				os.Exit(1)
 			}
 		},
 	}
-	cmd.Flags().StringVar(&windowsUpdateRepo, "repo", windowsUpdateRepo, "GitHub repository in owner/name format")
+	cmd.Flags().BoolVar(&force, "force", false, "Reinstall the latest release even if this version is the same or newer")
 
 	return cmd
 }
 
-func updateMain(repo string) error {
-	logger.Info("Checking for latest Pangolin CLI Windows installer...")
+func updateMain(ctx context.Context, force bool) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 
-	release, err := getLatestRelease(repo)
+	logger.Info("Checking the latest release of %s...", versionpkg.Repo)
+	rel, err := versionpkg.LatestRelease(ctx)
 	if err != nil {
-		logger.Error("Failed to fetch latest release: %v", err)
+		logger.Error("Failed to get the latest release: %v", err)
 		return err
 	}
 
-	installerURL, err := getInstallerURL(release.Assets)
-	if err != nil {
-		logger.Error("%v", err)
-		logger.Info("Release page: %s", release.HTMLURL)
-		return err
+	if !force && versionpkg.Number != "dev" && !versionpkg.Newer(versionpkg.Number, rel.Version) {
+		logger.Success("Drivetek Connect CLI %s is up to date (latest release: %s)", versionpkg.Display(), rel.Version)
+		return nil
 	}
 
-	logger.Info("This will download the latest version to a temporary folder, then start the Windows installer.")
+	logger.Info("This will download %s %s to a temporary folder, then start the Windows installer.", versionpkg.WindowsInstallerAsset, rel.Version)
 	logger.Info("Press Enter to confirm...")
 	if err := waitForEnter(); err != nil {
 		logger.Error("Failed to read confirmation input: %v", err)
 		return err
 	}
 
-	tempDir, err := os.MkdirTemp("", "pangolin-cli-update-*")
+	tempDir, err := os.MkdirTemp("", "drivetek-connect-cli-update-*")
 	if err != nil {
 		logger.Error("Failed to create temp dir: %v", err)
 		return err
 	}
 
-	installerPath := filepath.Join(tempDir, windowsInstallerAssetName)
-	logger.Info("Downloading %s from release %s...", windowsInstallerAssetName, release.TagName)
-	if err := downloadFile(installerURL, installerPath); err != nil {
-		logger.Error("Failed to download installer: %v", err)
+	logger.Info("Downloading %s from release %s...", versionpkg.WindowsInstallerAsset, rel.Tag)
+	downloaded, err := selfupdate.Download(ctx, rel, versionpkg.WindowsInstallerAsset, tempDir)
+	if err != nil {
+		logger.Error("Failed to download the installer: %v", err)
+		logger.Info("Release page: %s", rel.URL)
 		return err
 	}
+	installerPath := filepath.Join(tempDir, versionpkg.WindowsInstallerAsset)
+	if err := os.Rename(downloaded, installerPath); err != nil {
+		logger.Error("Failed to prepare the installer: %v", err)
+		return err
+	}
+	logger.Info("Checksum verified against %s", versionpkg.ChecksumsAsset)
 
 	logger.Info("Launching installer: %s", installerPath)
 	msiExecPath := filepath.Join(os.Getenv("WINDIR"), "System32", "msiexec.exe")
@@ -120,130 +101,4 @@ func waitForEnter() error {
 	reader := bufio.NewReader(os.Stdin)
 	_, err := reader.ReadString('\n')
 	return err
-}
-
-func getLatestRelease(repo string) (*githubReleaseResponse, error) {
-	repoParts := strings.Split(repo, "/")
-	if len(repoParts) != 2 || repoParts[0] == "" || repoParts[1] == "" {
-		return nil, fmt.Errorf("invalid repo %q, expected owner/name", repo)
-	}
-
-	latestVersion, err := getLatestCLIVersion()
-	if err != nil {
-		return nil, err
-	}
-
-	return getReleaseByTag(repoParts[0], repoParts[1], latestVersion)
-}
-
-func getLatestCLIVersion() (string, error) {
-	req, err := http.NewRequest(http.MethodGet, versionsAPIURL, nil)
-	if err != nil {
-		return "", fmt.Errorf("failed to create versions API request: %w", err)
-	}
-
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "pangolin-cli-update")
-
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("failed to query versions API: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("versions API returned %d: %s", resp.StatusCode, string(body))
-	}
-
-	var versionsResp versionsAPIResponse
-	if err := json.NewDecoder(resp.Body).Decode(&versionsResp); err != nil {
-		return "", fmt.Errorf("failed to decode versions response: %w", err)
-	}
-
-	if !versionsResp.Success {
-		return "", fmt.Errorf("versions API returned unsuccessful response")
-	}
-
-	if versionsResp.Data.CLI.LatestVersion == "" {
-		return "", fmt.Errorf("versions API response missing data.cli.latestVersion")
-	}
-
-	return versionsResp.Data.CLI.LatestVersion, nil
-}
-
-func getReleaseByTag(owner, name, tag string) (*githubReleaseResponse, error) {
-	url := fmt.Sprintf("%s/repos/%s/%s/releases/tags/%s", githubAPIBaseURL, owner, name, tag)
-
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create release request: %w", err)
-	}
-
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "pangolin-cli-update")
-
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query GitHub release by tag %q: %w", tag, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("GitHub release tag %q returned %d: %s", tag, resp.StatusCode, string(body))
-	}
-
-	var release githubReleaseResponse
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
-		return nil, fmt.Errorf("failed to decode release response: %w", err)
-	}
-
-	return &release, nil
-}
-
-func getInstallerURL(assets []githubReleaseAsset) (string, error) {
-	for _, asset := range assets {
-		if asset.Name == windowsInstallerAssetName && asset.URL != "" {
-			return asset.URL, nil
-		}
-	}
-
-	return "", fmt.Errorf("latest release does not include %s", windowsInstallerAssetName)
-}
-
-func downloadFile(url string, destPath string) error {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create download request: %w", err)
-	}
-
-	req.Header.Set("Accept", "application/octet-stream")
-	req.Header.Set("User-Agent", "pangolin-cli-update")
-
-	client := &http.Client{Timeout: 5 * time.Minute}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to download installer: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("installer download failed with %d: %s", resp.StatusCode, string(body))
-	}
-
-	out, err := os.Create(destPath)
-	if err != nil {
-		return fmt.Errorf("failed to create installer file: %w", err)
-	}
-	defer out.Close()
-
-	if _, err := io.Copy(out, resp.Body); err != nil {
-		return fmt.Errorf("failed to write installer file: %w", err)
-	}
-
-	return nil
 }

@@ -11,18 +11,21 @@ import (
 	"github.com/Microsoft/go-winio"
 )
 
-const defaultSocketPath = `\\.\pipe\pangolin-olm`
+// defaultSocketPath is the named pipe the Drivetek Connect desktop app's
+// tunnel (its olm) listens on.
+const defaultSocketPath = `\\.\pipe\drivetek-connect-olm`
 
 // ServiceSocketPath is the named pipe the CLI's own Windows client
-// (`pangolin up client`, including under `pangolin service install client`)
+// (`drivetek-connect up client`, including under `drivetek-connect service install client`)
 // listens on. It is
 // distinct from defaultSocketPath so the service can't collide with the
 // desktop app's olm instance on the same machine.
-const ServiceSocketPath = `\\.\pipe\pangolin-client`
+const ServiceSocketPath = `\\.\pipe\drivetek-connect-cli-client`
 
-// CompanionAgentName is the OLM agent identifier used by the Pangolin Windows Client.
+// CompanionAgentName is the OLM agent identifier used by the Drivetek Connect
+// desktop app on Windows.
 // Must match the Agent value in the Windows app's OLM tunnel config.
-const CompanionAgentName = "Pangolin Windows"
+const CompanionAgentName = "Drivetek Connect Windows"
 
 func getDefaultSocketPath() string {
 	return defaultSocketPath
@@ -33,7 +36,7 @@ func GetDefaultSocketPath() string {
 	return getDefaultSocketPath()
 }
 
-// CLISocketPath is the pipe a tunnel started by `pangolin up client`
+// CLISocketPath is the pipe a tunnel started by `drivetek-connect up client`
 // listens on: always the service pipe, whether it runs under the client
 // service or from a console, so it never collides with the desktop app.
 func CLISocketPath() string {

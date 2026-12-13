@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fosrl/cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
 )
 
 const noticesFileName = "notices.json"
@@ -17,7 +17,7 @@ type state struct {
 }
 
 func noticesFilePath() (string, error) {
-	dir, err := config.GetPangolinConfigDir()
+	dir, err := config.GetConfigDir()
 	if err != nil {
 		return "", err
 	}
@@ -49,7 +49,7 @@ func loadState() (*state, error) {
 }
 
 func saveState(s *state) error {
-	dir, err := config.GetPangolinConfigDir()
+	dir, err := config.GetConfigDir()
 	if err != nil {
 		return err
 	}

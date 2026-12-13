@@ -9,14 +9,14 @@ import (
 	"time"
 )
 
-// cliSecretsSocketName is the Unix socket Pangolin for macOS listens on, next
+// cliSecretsSocketName is the Unix socket Drivetek Connect for macOS listens on, next
 // to its accounts.json. The app checks that the caller runs as the same user
 // (or root, for the CLI under sudo).
 const cliSecretsSocketName = "cli.sock"
 
 const cliSecretsTimeout = 3 * time.Second
 
-// socketSecretsClient asks the running Pangolin macOS app for secrets, which
+// socketSecretsClient asks the running Drivetek Connect macOS app for secrets, which
 // it keeps in its own Keychain items.
 type socketSecretsClient struct {
 	socketPath string

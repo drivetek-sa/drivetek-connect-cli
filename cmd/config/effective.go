@@ -6,10 +6,10 @@ import (
 	"io"
 	"text/tabwriter"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 // Where the server settings shown came from.
@@ -28,14 +28,14 @@ func configEffectiveCmd() *cobra.Command {
 		Short: "Show the settings that apply to an organization and where each comes from",
 		Long: `Show, for each per-organization setting, the global value, the organization's
 own value, the value its server manages, and the value that applies when
-connecting with ` + "`pangolin up`" + `.
+connecting with ` + "`drivetek-connect up`" + `.
 
 The value that applies is the first set of: the server's, the organization's,
 the global one, the default. The exit node is the exception: one the server
-locks wins, then the one picked with ` + "`pangolin select exit-node`" + `, then the
+locks wins, then the one picked with ` + "`drivetek-connect select exit-node`" + `, then the
 organization's, then the server's default.
 
-Flags passed to ` + "`pangolin up`" + ` override global and organization values,
+Flags passed to ` + "`drivetek-connect up`" + ` override global and organization values,
 but not ones the server manages.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

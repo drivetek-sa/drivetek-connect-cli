@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/fosrl/cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
 )
 
 const (

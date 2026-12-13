@@ -3,9 +3,9 @@
 package up
 
 import (
-	"github.com/fosrl/cli/cmd/up/client"
-	"github.com/fosrl/cli/cmd/up/site"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/up/client"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/up/site"
 )
 
 func UpCmd() *cobra.Command {

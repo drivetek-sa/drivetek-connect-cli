@@ -7,10 +7,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
 type ClientStatusCmdOpts = struct {
@@ -98,7 +98,7 @@ func printStatusTable(status *olm.StatusResponse) {
 		if status.ExitNode != nil {
 			lastSeen := formatLastSeen(status.ExitNode.LastSeen.Format(time.RFC3339))
 			peerRows = append(peerRows, []string{
-				"Pangolin Server",
+				"Server",
 				status.ExitNode.Endpoint,
 				formatStatus(status.ExitNode.Connected, true),
 				lastSeen,

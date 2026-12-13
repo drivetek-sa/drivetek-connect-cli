@@ -5,11 +5,11 @@ import (
 	"fmt"
 
 	"github.com/charmbracelet/huh"
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/companion"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/olm"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/companion"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
 )
 
 // ErrOrgRequired is returned when an org ID is needed but the active account has none set.
@@ -152,6 +152,6 @@ func WarnUnmanagedClient(orgID string) {
 	}
 
 	if providerName := companion.PlatformProviderName(); providerName != "" && status.Agent == providerName {
-		logger.Info("Switch accounts or organizations in %s to change its connection, or run 'pangolin companion enable' to have the CLI use %s's account and organization.", providerName, providerName)
+		logger.Info("Switch accounts or organizations in %s to change its connection, or run 'drivetek-connect companion enable' to have the CLI use %s's account and organization.", providerName, providerName)
 	}
 }

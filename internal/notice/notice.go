@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/version"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/version"
 )
 
 var (
@@ -94,7 +94,8 @@ func noticeMatchesVersion(notice Notice) bool {
 		return true
 	}
 
-	current := version.Version
+	// Notice versions are upstream releases, where the notices came from.
+	current := version.Reported()
 	if notice.MinVersion != "" {
 		cmp, err := version.CompareVersions(current, notice.MinVersion)
 		if err != nil || cmp < 0 {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/fosrl/cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
 )
 
 const (
@@ -58,7 +58,7 @@ func EvaluateStatus(cfg *config.Config) StatusReport {
 
 func unavailableClientName() string {
 	if runtime.GOOS == "linux" {
-		return "Pangolin Linux client is not installed"
+		return "Drivetek Connect desktop app is not installed"
 	}
 	return "not supported on this platform"
 }

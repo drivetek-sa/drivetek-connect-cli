@@ -3,14 +3,14 @@ package configure
 import (
 	"fmt"
 
-	"github.com/fosrl/cli/internal/api"
-	"github.com/fosrl/cli/internal/config"
-	"github.com/fosrl/cli/internal/logger"
-	"github.com/fosrl/cli/internal/utils"
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/api"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/config"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/utils"
 )
 
-// virtualApiKeyPrefix matches src/lib/virtualApiKeyFormat.ts's VIRTUAL_API_KEY_PREFIX.
+// virtualApiKeyPrefix matches src/lib/virtualApiKeyFormat.ts's VIRTUAL_API_KEY_PREFIX (server-defined).
 const virtualApiKeyPrefix = "pangolin-key-"
 
 // AuthMode is how the configured client authenticates to the AI gateway.
@@ -76,8 +76,8 @@ func ConfigureCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "configure <client> [key]",
-		Short: "Configure a local AI client to use a Pangolin AI gateway resource",
-		Long: "Writes local config files (e.g. ~/.claude/settings.json) so an AI client talks to a Pangolin\n" +
+		Short: "Configure a local AI client to use an AI gateway resource",
+		Long: "Writes local config files (e.g. ~/.claude/settings.json) so an AI client talks to a Drivetek Connect\n" +
 			"resource acting as an AI gateway. Supported clients: claude, codex, opencode, gemini, antigravity.\n\n" +
 			"If [key] is omitted, an API key is fetched automatically for public resources (private/site\n" +
 			"resources need no key). Pass [key] to configure with a credential obtained elsewhere without\n" +
@@ -160,7 +160,7 @@ func configureMain(cmd *cobra.Command, opts ConfigureCmdOpts, args []string) err
 	return nil
 }
 
-// resetMain removes one client's Pangolin settings. It needs no org, resource
+// resetMain removes one client's Drivetek Connect settings. It needs no org, resource
 // or credential, so it makes no API calls and works while signed out.
 func resetMain(clientArg string, reset clientReset) error {
 	paths, err := reset()
@@ -169,11 +169,11 @@ func resetMain(clientArg string, reset clientReset) error {
 	}
 
 	if len(paths) == 0 {
-		logger.Info("No Pangolin configuration found for %s; nothing to remove", clientArg)
+		logger.Info("No Drivetek Connect configuration found for %s; nothing to remove", clientArg)
 		return nil
 	}
 
-	logger.Success("Removed Pangolin configuration for %s", clientArg)
+	logger.Success("Removed Drivetek Connect configuration for %s", clientArg)
 	for _, path := range paths {
 		logger.Info("Updated %s", path)
 	}

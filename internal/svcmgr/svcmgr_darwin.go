@@ -19,13 +19,13 @@ var ErrRootRequired = errors.New("this command must be run as root (use sudo)")
 
 const (
 	launchDaemonDir = "/Library/LaunchDaemons"
-	logDir          = "/var/log/pangolin"
+	logDir          = "/var/log/drivetek-connect-cli"
 )
 
 // label returns the reverse-DNS launchd label for a service, e.g.
-// "pangolin-site" -> "net.pangolin.site".
+// "drivetek-connect-cli-site" -> "sa.drivetek.connect.cli.site".
 func label(name string) string {
-	return "net.pangolin." + strings.TrimPrefix(name, "pangolin-")
+	return "sa.drivetek.connect.cli." + strings.TrimPrefix(name, "drivetek-connect-cli-")
 }
 
 func plistPath(name string) string {

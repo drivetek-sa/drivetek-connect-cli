@@ -21,7 +21,7 @@ var NewtVersionOverride string
 // time via -ldflags); if that wasn't set - e.g. a plain `go build` or
 // `go run` invocation that bypasses the Makefile - it falls back to reading
 // the module version from the binary's embedded build info, and finally to
-// the CLI's own Version if neither is available.
+// the CLI's reported version if neither is available.
 func NewtVersion() string {
 	if NewtVersionOverride != "" {
 		return NewtVersionOverride
@@ -35,5 +35,5 @@ func NewtVersion() string {
 		}
 	}
 
-	return Version
+	return Reported()
 }
