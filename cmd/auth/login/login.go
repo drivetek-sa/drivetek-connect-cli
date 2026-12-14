@@ -141,9 +141,49 @@ func loginWithWeb(hostname string, sessionCookieName string, knownEmail string) 
 	}()
 
 	// Poll for verification (starts immediately, doesn't wait for Enter)
-	pollInterval := 1 * time.Second
+	return pollForSession(loginClient, code, expiresAt, time.Second)
+}
+
+// errCodeClaimed means the sign-in code disappeared after the CLI saw it
+// waiting: another poller exchanged it for the session.
+var errCodeClaimed = errors.New("another device used this sign-in code before this CLI could. " +
+	"If you approved it, someone else may be signed in to your account: " +
+	"changing your password signs out every other session. Then try again")
+
+type devicePollOutcome int
+
+const (
+	pollPending devicePollOutcome = iota
+	pollExpired
+	pollClaimed
+	pollUnknown
+)
+
+// pollOutcome reads an unverified poll answer. The server deletes a code
+// when a poll exchanges it for a session, and only after it expires
+// otherwise. So "Code not found" before expiry means another poller took
+// the session, once this one has seen the code waiting. Before that it can
+// be a read replica that hasn't caught up with the new code.
+func pollOutcome(message string, seenPending bool) devicePollOutcome {
+	switch {
+	case strings.Contains(message, "expired"):
+		return pollExpired
+	case strings.Contains(message, "not found"):
+		if seenPending {
+			return pollClaimed
+		}
+		return pollUnknown
+	default:
+		return pollPending
+	}
+}
+
+// pollForSession polls the code every interval until it is approved,
+// expires or is claimed by someone else, and returns the session token.
+func pollForSession(loginClient *api.Client, code string, expiresAt time.Time, pollInterval time.Duration) (string, error) {
 	startTime := time.Now()
 	maxPollDuration := 5 * time.Minute
+	seenPending := false
 
 	var token string
 
@@ -181,10 +221,15 @@ func loginWithWeb(hostname string, sessionCookieName string, knownEmail string) 
 			return token, nil
 		}
 
-		// Check for expired or not found messages
-		if message == "Code expired" || message == "Code not found" {
-			logger.Error("Device web auth code has expired or not found")
-			return "", fmt.Errorf("code expired or not found. Please try again")
+		switch pollOutcome(message, seenPending) {
+		case pollExpired:
+			logger.Error("Device web auth code has expired")
+			return "", fmt.Errorf("code expired. Please try again")
+		case pollClaimed:
+			logger.Error("Device web auth code was used by another device")
+			return "", errCodeClaimed
+		case pollPending:
+			seenPending = true
 		}
 
 		// Wait before next poll

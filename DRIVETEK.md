@@ -52,6 +52,12 @@ Based on Pangolin by Fossorial, Inc., AGPL-3.0 (<https://github.com/fosrl/cli>).
   the agent type `cli`, which the server defines, with the upstream version as
   its agent version.
 - Companion mode finds the Drivetek apps (below), not the stock ones.
+- `login` tells a claimed code from an expired one. When the code
+  disappears after the CLI saw it waiting, `login` says another device used
+  it, and that changing the password signs out every other session
+  (`errCodeClaimed` in `cmd/auth/login`). Upstream stops on the first "Code not
+  found" and calls it expired, which a read replica behind the new code can
+  also cause.
 - Updates come only from this repository's GitHub releases, checked against
   `SHA256SUMS` (below), never from `static.pangolin.net`, `api.fossorial.io`
   or `fosrl/cli`.
