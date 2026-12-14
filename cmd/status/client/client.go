@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -41,9 +42,15 @@ func clientStatusMain(opts *ClientStatusCmdOpts) error {
 	client := olm.NewClient("")
 
 	// Check if client is running
-	if !client.IsRunning() {
+	switch client.State() {
+	case olm.TunnelStopped:
 		logger.Info("No client is currently running")
 		return nil
+	case olm.TunnelDenied:
+		err := errors.New("a client is running, but this user may not read its status")
+		logger.Error("Error: %v", err)
+		logger.Info("%s", client.DeniedHint())
+		return err
 	}
 
 	// Get status

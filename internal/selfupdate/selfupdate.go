@@ -1,6 +1,7 @@
 // Package selfupdate downloads a release asset of the Drivetek fork, checks
-// it against the release's SHA256SUMS, and swaps it in for the running
-// binary. It is the only way the CLI updates itself: `drivetek-connect
+// it against the release's SHA256SUMS, whose signify signature it checks
+// first against the public key built into the CLI (signify.go), and swaps
+// it in for the running binary. It is the only way the CLI updates itself: `drivetek-connect
 // update`, and the periodic check a site (`drivetek-connect up site`) runs.
 // Nothing is downloaded from anywhere but the fork's GitHub releases (see
 // version.IsReleaseURL).
@@ -8,6 +9,7 @@ package selfupdate
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -26,19 +28,37 @@ import (
 // maxChecksumsSize bounds the SHA256SUMS download; it lists a dozen files.
 const maxChecksumsSize = 64 << 10
 
-// Checksums downloads the release's SHA256SUMS and returns asset name ->
-// lowercase hex SHA-256.
+// maxSignatureSize bounds the SHA256SUMS.sig download (about 150 bytes).
+const maxSignatureSize = 4 << 10
+
+// Checksums downloads the release's SHA256SUMS and its signature, checks the
+// signature against the CLI's release key, and returns asset name ->
+// lowercase hex SHA-256. Without a release key (ErrNoSigningKey) it
+// downloads nothing.
 func Checksums(ctx context.Context, rel *version.Release) (map[string]string, error) {
+	if !Enabled() {
+		return nil, ErrNoSigningKey
+	}
 	url, ok := rel.Assets[version.ChecksumsAsset]
 	if !ok {
 		return nil, fmt.Errorf("release %s has no %s; refusing to install an unverified download", rel.Tag, version.ChecksumsAsset)
 	}
+	sigURL, ok := rel.Assets[SignatureAsset]
+	if !ok {
+		return nil, fmt.Errorf("release %s has no %s; refusing to install an unsigned download", rel.Tag, SignatureAsset)
+	}
 
-	var buf strings.Builder
-	if err := download(ctx, url, &buf, maxChecksumsSize); err != nil {
+	var sums, sig bytes.Buffer
+	if err := download(ctx, url, &sums, maxChecksumsSize); err != nil {
 		return nil, fmt.Errorf("failed to download %s: %w", version.ChecksumsAsset, err)
 	}
-	return ParseChecksums(buf.String())
+	if err := download(ctx, sigURL, &sig, maxSignatureSize); err != nil {
+		return nil, fmt.Errorf("failed to download %s: %w", SignatureAsset, err)
+	}
+	if err := verifyChecksums(sums.Bytes(), sig.Bytes(), rel.Tag); err != nil {
+		return nil, err
+	}
+	return ParseChecksums(sums.String())
 }
 
 // ParseChecksums parses sha256sum output ("<hex>  <name>" or
@@ -71,7 +91,7 @@ func ParseChecksums(text string) (map[string]string, error) {
 }
 
 // Download fetches asset of rel into a new file in dir and checks it against
-// the release's SHA256SUMS. It returns the file's path; the caller removes it
+// the release's signed SHA256SUMS. It returns the file's path; the caller removes it
 // if it doesn't use it. Nothing is left behind on an error.
 func Download(ctx context.Context, rel *version.Release, asset, dir string) (string, error) {
 	url, ok := rel.Assets[asset]

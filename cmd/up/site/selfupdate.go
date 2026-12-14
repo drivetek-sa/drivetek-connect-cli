@@ -24,8 +24,10 @@ import (
 // startSelfUpdateChecks keeps a site's CLI up to date from the fork's GitHub
 // releases: two minutes after start and then every six hours it looks for a
 // newer dtc-cli-X.Y release and, if there is one, downloads this platform's
-// binary, checks it against the release's SHA256SUMS, swaps it in for the
-// running binary and restarts.
+// binary, checks it against the release's SHA256SUMS (signed with the
+// release key built into the CLI), swaps it in for the running binary and
+// restarts. A CLI built without a release key never installs an update
+// (selfupdate.Enabled); it only logs that one is available.
 //
 // Upstream instead follows the download URL the server's newt version
 // endpoint returns for agent "cli", which on the stock server is a fosrl/cli
@@ -102,6 +104,12 @@ func checkAndSelfUpdate(ctx context.Context, cfg newtpkg.Config, serverTLS *tls.
 	}
 	if !versionpkg.Newer(versionpkg.Number, rel.Version) {
 		logger.Debug("selfupdate: up to date (%s, latest %s)", versionpkg.Number, rel.Version)
+		return nil
+	}
+
+	if !selfupdate.Enabled() {
+		logger.Warn("Version %s is available, but self-update is disabled until a release signing key is configured; "+
+			"update this site by hand (get-cli.sh, or the MSI on Windows)", rel.Version)
 		return nil
 	}
 

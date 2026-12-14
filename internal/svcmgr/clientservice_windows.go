@@ -37,14 +37,26 @@ func (h *inProcessService) Execute(_ []string, r <-chan svc.ChangeRequest, chang
 		elog.Info(1, fmt.Sprintf("Starting %s (%v)", h.name, h.upArgs))
 	}
 
+	// For a service an earlier version installed, whose key still lets
+	// Users read the credentials.
+	if err := protectServiceKey(h.name); err != nil && elogErr == nil {
+		elog.Warning(1, fmt.Sprintf("%s: failed to restrict the service registry key: %v", h.name, err))
+	}
+
 	// A service has no console: send everything the CLI and olm print to
 	// the log file `drivetek-connect service logs` follows, as the site service's
-	// supervisor does with its child's output.
-	if err := os.MkdirAll(logDir(), 0o755); err == nil {
-		if logFile, err := os.OpenFile(logPath(h.name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
+	// supervisor does with its child's output. Only in a trusted folder,
+	// never through a link (secure_windows.go).
+	logErr := prepareLogDir()
+	if logErr == nil {
+		var logFile *os.File
+		if logFile, logErr = openLogFile(logPath(h.name)); logErr == nil {
 			defer logFile.Close()
 			redirectOutput(logFile)
 		}
+	}
+	if logErr != nil && elogErr == nil {
+		elog.Warning(1, fmt.Sprintf("%s: not logging to a file: %v", h.name, logErr))
 	}
 
 	if RunCLI == nil {

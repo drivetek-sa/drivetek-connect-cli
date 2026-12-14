@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -104,13 +105,19 @@ func loginWithWeb(hostname string, sessionCookieName string, knownEmail string) 
 	}
 
 	code := startResp.Code
+	// The code comes from the server and goes into a URL and onto the
+	// terminal: anything but a plain code could carry query parameters or
+	// terminal escape sequences.
+	if !validDeviceCode(code) {
+		return "", errors.New("the server sent a malformed sign-in code")
+	}
 	// Calculate expiry time from relative seconds
 	expiresAt := time.Now().Add(time.Duration(startResp.ExpiresInSeconds) * time.Second)
 
 	// Build the base login URL (without query parameter) for display
 	baseLoginURL := fmt.Sprintf("%s/auth/login/device", strings.TrimSuffix(hostname, "/"))
 	// Build the login URL with code (and, if known, the user) as query parameters for browser
-	loginURL := fmt.Sprintf("%s?code=%s", baseLoginURL, code)
+	loginURL := fmt.Sprintf("%s?code=%s", baseLoginURL, url.QueryEscape(code))
 	if knownEmail != "" {
 		loginURL = fmt.Sprintf("%s&user=%s", loginURL, url.QueryEscape(knownEmail))
 	}
@@ -143,6 +150,15 @@ func loginWithWeb(hostname string, sessionCookieName string, knownEmail string) 
 
 	// Poll for verification (starts immediately, doesn't wait for Enter)
 	return pollForSession(loginClient, code, expiresAt, time.Second)
+}
+
+// deviceCodePattern is what a device sign-in code may look like, the same
+// rule the desktop app applies (api.ValidDeviceCode there).
+var deviceCodePattern = regexp.MustCompile(`^[A-Za-z0-9-]{4,32}$`)
+
+// validDeviceCode reports whether code looks like a device sign-in code.
+func validDeviceCode(code string) bool {
+	return deviceCodePattern.MatchString(code)
 }
 
 // errCodeClaimed means the sign-in code disappeared after the CLI saw it

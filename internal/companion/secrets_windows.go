@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/t1nk333r/drivetek-connect-cli/internal/winpipe"
+	"golang.org/x/sys/windows"
 )
 
 // cliSecretsPipePath is the manager service's secrets pipe. It is under
@@ -37,13 +38,17 @@ func (c *pipeSecretsClient) GetUserSecrets(userID string) (UserSecrets, error) {
 	defer cancel()
 	// Every pipe, old name or new, must be served by the manager service
 	// (SYSTEM) before the request goes out: the answer is the user's
-	// session and tunnel credentials.
-	conn, err := winpipe.DialSystem(ctx, c.pipePath)
+	// session and tunnel credentials. The manager's pipes give Everyone
+	// only 0x12019b, without the right to add a pipe instance that
+	// GENERIC_WRITE asks for, so the dial asks for read and write data
+	// only.
+	conn, err := winpipe.DialSystemAccess(ctx, c.pipePath, windows.GENERIC_READ|windows.FILE_WRITE_DATA)
 	// An older desktop app only when the current pipe doesn't exist: one
 	// that exists but refuses, is busy or isn't served by SYSTEM is not a
-	// reason to try a name any user could have created.
+	// reason to try a name any user could have created. Its server must
+	// also be the installed DrivetekConnect.exe (see winpipe.DialLegacy).
 	if err != nil && errors.Is(err, os.ErrNotExist) && c.legacyPipePath != "" {
-		legacy, legacyErr := winpipe.DialSystem(ctx, c.legacyPipePath)
+		legacy, legacyErr := winpipe.DialLegacy(ctx, c.legacyPipePath)
 		if legacyErr == nil {
 			conn, err = legacy, nil
 		} else if !errors.Is(legacyErr, os.ErrNotExist) {

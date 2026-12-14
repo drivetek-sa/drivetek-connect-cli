@@ -41,8 +41,10 @@ const (
 	olmHostMarker = "__drivetek-connect-service-host-olm"
 )
 
+// logDir is %ProgramData%\drivetek-connect-cli\logs. prepareLogDir
+// (secure_windows.go) creates it and the folder above with a protected DACL.
 func logDir() string {
-	return filepath.Join(os.Getenv("PROGRAMDATA"), "drivetek-connect-cli", "logs")
+	return filepath.Join(dataDir(), "logs")
 }
 
 func logPath(name string) string {
@@ -69,9 +71,11 @@ func Install(spec Spec) error {
 		return err
 	}
 
-	exepath, err := os.Executable()
+	// Only a copy in Program Files that only administrators can change
+	// (exelocation_windows.go): the service runs it as SYSTEM.
+	exepath, err := checkedExecutable()
 	if err != nil {
-		return fmt.Errorf("failed to resolve executable path: %w", err)
+		return err
 	}
 
 	m, err := mgr.Connect()
@@ -111,6 +115,13 @@ func Install(spec Spec) error {
 		fmt.Printf("Warning: failed to install event log source: %v\n", err)
 	}
 
+	// SYSTEM and Administrators only, before the credentials go in: the
+	// default service key DACL lets Users read its Environment value.
+	if err := protectServiceKey(spec.Name); err != nil {
+		s.Delete()
+		return fmt.Errorf("failed to restrict the service registry key: %w", err)
+	}
+
 	if len(spec.EnvVars) > 0 {
 		if err := setServiceEnvironment(spec.Name, spec.EnvVars); err != nil {
 			s.Delete()
@@ -118,8 +129,8 @@ func Install(spec Spec) error {
 		}
 	}
 
-	if err := os.MkdirAll(logDir(), 0o755); err != nil {
-		fmt.Printf("Warning: failed to create log directory: %v\n", err)
+	if err := prepareLogDir(); err != nil {
+		fmt.Printf("Warning: failed to prepare the log folder: %v\n", err)
 	}
 
 	// Best-effort: makes the SCM relaunch the service if it ever exits with
@@ -158,7 +169,9 @@ func configureRecoveryActions(s *mgr.Service) error {
 
 // setServiceEnvironment writes the service's registry Environment value
 // (HKLM\SYSTEM\CurrentControlSet\Services\<name>\Environment), which the
-// SCM merges into the service process's environment at launch.
+// SCM merges into the service process's environment at launch. Install
+// gives the key a SYSTEM and Administrators only DACL first
+// (protectServiceKey).
 func setServiceEnvironment(name string, envVars map[string]string) error {
 	keyPath := `SYSTEM\CurrentControlSet\Services\` + name
 	key, err := registry.OpenKey(registry.LOCAL_MACHINE, keyPath, registry.SET_VALUE)
@@ -219,8 +232,8 @@ func Uninstall(name string) error {
 	_ = eventlog.Remove(name)
 
 	// Best-effort: a stale log from this install shouldn't linger and be
-	// mistaken for output from a later one.
-	_ = os.Remove(logPath(name))
+	// mistaken for output from a later one. Never through a junction.
+	_ = removeLogFile(logPath(name))
 
 	return nil
 }
@@ -324,11 +337,24 @@ func (h *hostedService) Execute(_ []string, r <-chan svc.ChangeRequest, changes 
 		elog.Info(1, fmt.Sprintf("Starting %s (%s)", h.name, strings.Join(h.upArgs, " ")))
 	}
 
-	if err := os.MkdirAll(logDir(), 0o755); err != nil && elogErr == nil {
-		// nothing to log to; carry on, the child's output is just dropped.
+	// For a service an earlier version installed, whose key still lets
+	// Users read the credentials.
+	if err := protectServiceKey(h.name); err != nil && elogErr == nil {
+		elog.Warning(1, fmt.Sprintf("%s: failed to restrict the service registry key: %v", h.name, err))
 	}
-	logFile, _ := os.OpenFile(logPath(h.name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if logFile != nil {
+
+	// Without a trusted log folder the child's output is dropped.
+	var logFile *os.File
+	if err := prepareLogDir(); err != nil {
+		if elogErr == nil {
+			elog.Warning(1, fmt.Sprintf("%s: not logging to a file: %v", h.name, err))
+		}
+	} else if f, err := openLogFile(logPath(h.name)); err != nil {
+		if elogErr == nil {
+			elog.Warning(1, fmt.Sprintf("%s: not logging to a file: %v", h.name, err))
+		}
+	} else {
+		logFile = f
 		defer logFile.Close()
 	}
 

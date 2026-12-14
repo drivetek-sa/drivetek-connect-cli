@@ -47,9 +47,11 @@ func Install(spec Spec) error {
 		return err
 	}
 
-	executable, err := os.Executable()
+	// Only a root-owned binary in root-owned folders (exelocation_unix.go):
+	// the unit runs it as root.
+	executable, err := checkedExecutable()
 	if err != nil {
-		return fmt.Errorf("failed to resolve executable path: %w", err)
+		return err
 	}
 
 	if len(spec.EnvVars) > 0 {

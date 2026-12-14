@@ -9,23 +9,46 @@ name: Drivetek release
 # ("1.4 - 0.24.3").
 #
 # The workflow:
-#   1. vets and tests the code;
+#   1. checks the tag (and the commit it points at), vets and tests;
 #   2. builds drivetek-connect_<os>_<arch>[.exe] for every target upstream
 #      builds (linux amd64, arm64, arm32, arm32v6, riscv64; darwin amd64,
 #      arm64; windows amd64), and the Windows MSI
 #      drivetek-connect_windows_installer.msi (Authenticode-signed only if a
-#      certificate is set);
-#   3. writes SHA256SUMS over all of them; `drivetek-connect update`, a site's
-#      self-update and get-cli.sh refuse anything it doesn't list;
+#      certificate is set; the signing jobs run apart from the build and WiX
+#      jobs, on their own runners);
+#   3. writes SHA256SUMS over all of them, headed "# release <tag>", and signs
+#      it with the release signify key (SHA256SUMS.sig). `drivetek-connect
+#      update` and a site's self-update install nothing whose SHA256SUMS
+#      isn't signed by the key built into the CLI (internal/selfupdate/
+#      signify.go); get-cli.sh refuses anything SHA256SUMS doesn't list;
 #   4. publishes the GitHub release, marked latest, which is what installed
 #      CLIs see as the newest version.
 #
 # Run it by hand (workflow_dispatch) with publish off to build a prerelease:
-# installed CLIs ignore prereleases.
+# installed CLIs ignore prereleases. Start a manual run from the tag ("Use
+# workflow from" -> dtc-cli-X.Y), or the release environment refuses it.
 #
-# Secrets (optional): WINDOWS_SIGNING_PFX_B64 and WINDOWS_SIGNING_PFX_PASSWORD,
-# a code signing certificate as base64 PFX. Without them the exe and MSI are
-# unsigned; SmartScreen warns on first install.
+# Every job checks out refs/tags/$TAG, never the bare name: actions/checkout
+# prefers a branch over a tag with the same name, so a branch called
+# dtc-cli-X.Y would otherwise be built, signed and shipped. The check job
+# records the commit the tag points at and every job confirms it built that
+# commit.
+#
+# Artifacts: any job of the run can upload or replace an artifact, so no job
+# trusts one by its name. Each job that uploads an artifact records the
+# SHA-256 of every file in it as a job output (scripts/artifact-sums.sh),
+# which only that job can set. The job that uses it downloads it by exact
+# name into a folder of its own and checks the file names and hashes against
+# that output (scripts/verify-artifact.sh) first:
+# build -> windows-sign-exe -> windows-msi -> windows-sign-msi -> release.
+#
+# Secrets (in the release environment only; see DRIVETEK.md):
+# - RELEASE_SIGNING_KEY (required): the signify secret key, kept offline by
+#   the owner. Its public key is releasePublicKey in
+#   internal/selfupdate/signify.go; the release job fails while that is empty.
+# - WINDOWS_SIGNING_PFX_B64 and WINDOWS_SIGNING_PFX_PASSWORD (optional): a
+#   code signing certificate as base64 PFX. Without them the exe and MSI are
+#   unsigned; SmartScreen warns on first install.
 #
 # Nothing here publishes a container image or uploads anywhere but this
 # repository's releases.
@@ -64,13 +87,17 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - name: Check the tag is a Drivetek release version
         id: version
+        shell: bash
         run: |
           set -eu
-          if ! printf '%s' "$TAG" | grep -Eq '^dtc-cli-[0-9]+\.[0-9]+$'; then
-            echo "Invalid tag: $TAG (expected dtc-cli-X.Y, the Drivetek version all the apps share)" >&2; exit 1
+          # [[ =~ ]] matches the whole value, so a multi-line input can't
+          # pass on one good line (grep would test each line on its own).
+          if ! [[ $TAG =~ ^dtc-cli-[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag (expected dtc-cli-X.Y, the Drivetek version all the apps share)" >&2; exit 1
           fi
           version="${TAG#dtc-cli-}"
           # The MSI's major and minor must be <= 255.
@@ -80,6 +107,36 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Check the tag exists as a tag
+        id: tag
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ "$EVENT" = push ] && { [ "$REF_TYPE" != tag ] || [ "$REF_NAME" != "$TAG" ]; }; then
+            echo "This run was not started by pushing the tag $TAG" >&2; exit 1
+          fi
+          # The commit the tag points at (the peeled ^{} line for an
+          # annotated tag). A branch of the same name is not listed.
+          refs=$(git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            ls-remote --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" "refs/tags/$TAG^{}")
+          sha=$(printf '%s\n' "$refs" | awk -v r="refs/tags/$TAG^{}" '$2 == r { print $1 }')
+          if [ -z "$sha" ]; then
+            sha=$(printf '%s\n' "$refs" | awk -v r="refs/tags/$TAG" '$2 == r { print $1 }')
+          fi
+          if ! [[ $sha =~ ^[0-9a-f]{40}$ ]]; then
+            echo "There is no tag $TAG" >&2; exit 1
+          fi
+          if [ "$EVENT" = push ] && [ "$sha" != "$EVENT_SHA" ]; then
+            echo "The tag $TAG points at $sha, not at the pushed commit $EVENT_SHA" >&2; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   test:
     name: Vet and test
     needs: check
@@ -87,11 +144,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check this is the tagged commit
+        shell: bash
+        env:
+          TAG_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head=$(git -c safe.directory='*' rev-parse HEAD)
+          [ "$head" = "$TAG_SHA" ] || { echo "Checked out $head, but the tag is at $TAG_SHA" >&2; exit 1; }
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # No Actions cache: a cache saved by a default-branch run could
+          # carry poisoned build output into a release.
+          cache: false
 
       - name: Vet and test
         run: |
@@ -105,16 +173,30 @@ jobs:
     name: Build binaries
     needs: [check, test]
     runs-on: ubuntu-24.04
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+      windows_sums: ${{ steps.sums.outputs.windows_sums }}
     env:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check this is the tagged commit
+        shell: bash
+        env:
+          TAG_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head=$(git -c safe.directory='*' rev-parse HEAD)
+          [ "$head" = "$TAG_SHA" ] || { echo "Checked out $head, but the tag is at $TAG_SHA" >&2; exit 1; }
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # No Actions cache: a cache saved by a default-branch run could
+          # carry poisoned build output into a release.
+          cache: false
 
       - name: Build
         run: |
@@ -123,39 +205,163 @@ jobs:
           # The version the binary reports, as a smoke test.
           HOME="$(mktemp -d)" ./bin/drivetek-connect_linux_amd64 version | tail -n 1
 
+      - name: Record the binaries' SHA-256
+        id: sums
+        run: |
+          set -eu
+          bash scripts/artifact-sums.sh sums \
+            bin/drivetek-connect_linux_amd64 bin/drivetek-connect_linux_arm64 \
+            bin/drivetek-connect_linux_arm32 bin/drivetek-connect_linux_arm32v6 \
+            bin/drivetek-connect_linux_riscv64 \
+            bin/drivetek-connect_darwin_amd64 bin/drivetek-connect_darwin_arm64
+          bash scripts/artifact-sums.sh windows_sums bin/drivetek-connect_windows_amd64.exe
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binaries
-          path: bin/drivetek-connect_*
+          path: |
+            bin/drivetek-connect_linux_*
+            bin/drivetek-connect_darwin_*
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-exe
+          path: bin/drivetek-connect_windows_amd64.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Each Windows step that holds the signing certificate runs in a job of its
+  # own, on a fresh runner, with nothing else installed: the exe is built
+  # without secrets, signed, packed into the MSI by WiX without secrets, and
+  # the MSI signed. A compromised WiX or download (or anything it leaves
+  # running) never shares a machine with the certificate or its password,
+  # which signtool takes on its command line. (Unlike the desktop app's
+  # workflow, windows-sign-msi doesn't yet read the MSI's tables before
+  # signing it, so a compromised WiX job could still get its MSI signed.)
+  windows-sign-exe:
+    name: Sign the Windows exe
+    needs: [check, build]
+    runs-on: windows-latest
+    # The signing secrets belong to this environment, which only dtc-cli-*
+    # tags may deploy to, so no other branch's workflow can read them.
+    environment: release
+    timeout-minutes: 30
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      EXE: bin/drivetek-connect_windows_amd64.exe
+      TSA_URL: http://timestamp.digicert.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check this is the tagged commit
+        shell: bash
+        env:
+          TAG_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head=$(git -c safe.directory='*' rev-parse HEAD)
+          [ "$head" = "$TAG_SHA" ] || { echo "Checked out $head, but the tag is at $TAG_SHA" >&2; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-exe
+          path: artifacts/windows-exe
+
+      - name: Check the exe is the one build made
+        shell: bash
+        env:
+          ARTIFACT_SUMS: ${{ needs.build.outputs.windows_sums }}
+        run: bash scripts/verify-artifact.sh artifacts/windows-exe bin drivetek-connect_windows_amd64.exe
+
+      - name: Find signtool
+        env:
+          WINDOWS_SIGNING_PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_B64 }}
+        run: |
+          if (-not $env:WINDOWS_SIGNING_PFX_B64) {
+            "::warning::WINDOWS_SIGNING_PFX_B64 is not set; the exe and MSI are unsigned"
+            exit 0
+          }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe not found" }
+          "SIGNING_PFX=$(Join-Path $env:RUNNER_TEMP 'signing.pfx')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGNTOOL=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Sign the exe
+        if: env.SIGNING_PFX != ''
+        env:
+          WINDOWS_SIGNING_PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_B64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        run: |
+          try {
+            [IO.File]::WriteAllBytes($env:SIGNING_PFX, [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_B64))
+            & $env:SIGNTOOL sign /fd SHA256 /td SHA256 /tr $env:TSA_URL /d "Drivetek Connect CLI" `
+              /f $env:SIGNING_PFX /p $env:WINDOWS_SIGNING_PFX_PASSWORD $env:EXE
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $env:EXE" }
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $env:SIGNING_PFX
+          }
+
+      - name: Record the signed exe's SHA-256
+        id: sums
+        shell: bash
+        run: bash scripts/artifact-sums.sh sums bin/drivetek-connect_windows_amd64.exe
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-exe-signed
+          path: bin/drivetek-connect_windows_amd64.exe
           if-no-files-found: error
           retention-days: 7
 
   windows-msi:
     name: Windows MSI
-    needs: [check, build]
+    needs: [check, windows-sign-exe]
     runs-on: windows-latest
+    # No environment and no secrets: WiX and what it downloads run here.
     timeout-minutes: 60
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
     defaults:
       run:
         shell: pwsh
     env:
       VERSION: ${{ needs.check.outputs.version }}
-      EXE: bin/drivetek-connect_windows_amd64.exe
       MSI: bin/drivetek-connect_windows_installer.msi
       WXS: drivetek-connect-cli.wxs
       WIX_VERSION: "5.0.2"
       WINTUN_VERSION: "0.14.1"
       WINTUN_SHA256: 07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51
-      TSA_URL: http://timestamp.digicert.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check this is the tagged commit
+        shell: bash
+        env:
+          TAG_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head=$(git -c safe.directory='*' rev-parse HEAD)
+          [ "$head" = "$TAG_SHA" ] || { echo "Checked out $head, but the tag is at $TAG_SHA" >&2; exit 1; }
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: binaries
-          path: bin
+          name: windows-exe-signed
+          path: artifacts/windows-exe-signed
+
+      - name: Check the exe is the one windows-sign-exe signed
+        shell: bash
+        env:
+          ARTIFACT_SUMS: ${{ needs.windows-sign-exe.outputs.sums }}
+        run: bash scripts/verify-artifact.sh artifacts/windows-exe-signed bin drivetek-connect_windows_amd64.exe
 
       - name: Install WiX and fetch Wintun
         run: |
@@ -172,7 +378,64 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "failed to install wix" }
           "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - name: Prepare code signing
+      - name: Build MSI
+        run: |
+          # MSI versions have three parts: 1.4 is 1.4.0.
+          wix build -arch x64 -d "Version=$env:VERSION.0" -d "BuildDir=bin" -o $env:MSI $env:WXS
+          if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
+
+      - name: Record the MSI's SHA-256
+        id: sums
+        shell: bash
+        run: bash scripts/artifact-sums.sh sums bin/drivetek-connect_windows_installer.msi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-msi-unsigned
+          path: bin/drivetek-connect_windows_installer.msi
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-sign-msi:
+    name: Sign the Windows MSI
+    needs: [check, windows-msi]
+    runs-on: windows-latest
+    # The signing secrets' environment (see windows-sign-exe); no WiX here.
+    environment: release
+    timeout-minutes: 30
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      MSI: bin/drivetek-connect_windows_installer.msi
+      TSA_URL: http://timestamp.digicert.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check this is the tagged commit
+        shell: bash
+        env:
+          TAG_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head=$(git -c safe.directory='*' rev-parse HEAD)
+          [ "$head" = "$TAG_SHA" ] || { echo "Checked out $head, but the tag is at $TAG_SHA" >&2; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-msi-unsigned
+          path: artifacts/windows-msi-unsigned
+
+      - name: Check the MSI is the one windows-msi made
+        shell: bash
+        env:
+          ARTIFACT_SUMS: ${{ needs.windows-msi.outputs.sums }}
+        run: bash scripts/verify-artifact.sh artifacts/windows-msi-unsigned bin drivetek-connect_windows_installer.msi
+
+      - name: Find signtool
         env:
           WINDOWS_SIGNING_PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_B64 }}
         run: |
@@ -180,56 +443,45 @@ jobs:
             "::warning::WINDOWS_SIGNING_PFX_B64 is not set; the exe and MSI are unsigned"
             exit 0
           }
-          $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_B64))
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
             Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw "signtool.exe not found" }
-          "SIGNING_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGNING_PFX=$(Join-Path $env:RUNNER_TEMP 'signing.pfx')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "SIGNTOOL=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Sign the exe
-        if: env.SIGNING_PFX != ''
-        env:
-          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
-        run: |
-          & $env:SIGNTOOL sign /fd SHA256 /td SHA256 /tr $env:TSA_URL /d "Drivetek Connect CLI" `
-            /f $env:SIGNING_PFX /p $env:WINDOWS_SIGNING_PFX_PASSWORD $env:EXE
-          if ($LASTEXITCODE -ne 0) { throw "signtool failed for $env:EXE" }
-
-      - name: Build MSI
-        run: |
-          # MSI versions have three parts: 1.4 is 1.4.0.
-          wix build -arch x64 -d "Version=$env:VERSION.0" -d "BuildDir=bin" -o $env:MSI $env:WXS
-          if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
 
       - name: Sign the MSI
         if: env.SIGNING_PFX != ''
         env:
+          WINDOWS_SIGNING_PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_B64 }}
           WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
         run: |
-          & $env:SIGNTOOL sign /fd SHA256 /td SHA256 /tr $env:TSA_URL /d "Drivetek Connect CLI" `
-            /f $env:SIGNING_PFX /p $env:WINDOWS_SIGNING_PFX_PASSWORD $env:MSI
-          if ($LASTEXITCODE -ne 0) { throw "signtool failed for $env:MSI" }
+          try {
+            [IO.File]::WriteAllBytes($env:SIGNING_PFX, [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_B64))
+            & $env:SIGNTOOL sign /fd SHA256 /td SHA256 /tr $env:TSA_URL /d "Drivetek Connect CLI" `
+              /f $env:SIGNING_PFX /p $env:WINDOWS_SIGNING_PFX_PASSWORD $env:MSI
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $env:MSI" }
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $env:SIGNING_PFX
+          }
 
-      - name: Remove the certificate
-        if: always()
-        run: if ($env:SIGNING_PFX) { Remove-Item -Force -ErrorAction SilentlyContinue $env:SIGNING_PFX }
+      - name: Record the signed MSI's SHA-256
+        id: sums
+        shell: bash
+        run: bash scripts/artifact-sums.sh sums bin/drivetek-connect_windows_installer.msi
 
-      # The exe may now be signed, so it replaces the unsigned one.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows
-          path: |
-            ${{ env.EXE }}
-            ${{ env.MSI }}
+          name: windows-msi
+          path: bin/drivetek-connect_windows_installer.msi
           if-no-files-found: error
           retention-days: 7
 
   release:
     name: Release
-    needs: [check, build, windows-msi]
+    needs: [check, build, windows-sign-exe, windows-sign-msi]
     runs-on: ubuntu-24.04
+    # RELEASE_SIGNING_KEY lives in this environment (see windows-sign-exe).
+    environment: release
     permissions:
       contents: write
     env:
@@ -237,28 +489,102 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Check this is the tagged commit
+        shell: bash
+        env:
+          TAG_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head=$(git -c safe.directory='*' rev-parse HEAD)
+          [ "$head" = "$TAG_SHA" ] || { echo "Checked out $head, but the tag is at $TAG_SHA" >&2; exit 1; }
 
       - name: Read the upstream version
         run: echo "UPSTREAM_VERSION=$(cat UPSTREAM_VERSION)" >> "$GITHUB_ENV"
 
+      # Each artifact by its exact name, into a folder of its own, and into
+      # dist/ only once its files match what the job that made it recorded:
+      # a pattern would also take an artifact any other job uploaded.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: binaries
-          path: dist
+          path: artifacts/binaries
 
-      # Overwrites the unsigned Windows exe with the (possibly signed) one.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows
-          path: dist
+          name: windows-exe-signed
+          path: artifacts/windows-exe-signed
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-msi
+          path: artifacts/windows-msi
+
+      - name: Check the binaries and the MSI are the ones their jobs made
+        env:
+          BINARY_SUMS: ${{ needs.build.outputs.sums }}
+          EXE_SUMS: ${{ needs.windows-sign-exe.outputs.sums }}
+          MSI_SUMS: ${{ needs.windows-sign-msi.outputs.sums }}
+        run: |
+          set -eu
+          ARTIFACT_SUMS=$BINARY_SUMS bash scripts/verify-artifact.sh artifacts/binaries dist \
+            drivetek-connect_linux_amd64 drivetek-connect_linux_arm64 \
+            drivetek-connect_linux_arm32 drivetek-connect_linux_arm32v6 \
+            drivetek-connect_linux_riscv64 \
+            drivetek-connect_darwin_amd64 drivetek-connect_darwin_arm64
+          ARTIFACT_SUMS=$EXE_SUMS bash scripts/verify-artifact.sh artifacts/windows-exe-signed dist \
+            drivetek-connect_windows_amd64.exe
+          ARTIFACT_SUMS=$MSI_SUMS bash scripts/verify-artifact.sh artifacts/windows-msi dist \
+            drivetek-connect_windows_installer.msi
+          ls -la dist
 
       - name: Write SHA256SUMS
         working-directory: dist
         run: |
           set -eu
-          sha256sum drivetek-connect_* > SHA256SUMS
+          # The release line is signed with the sums, so a signed SHA256SUMS
+          # of one release can't be passed off as another's. sha256sum and
+          # get-cli.sh skip it; the CLI requires it.
+          {
+            printf '# release %s\n' "$TAG"
+            sha256sum drivetek-connect_*
+          } > SHA256SUMS
           cat SHA256SUMS
+
+      - name: Install signify
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq signify-openbsd && exit 0
+            echo "::warning::apt-get failed (attempt $attempt)"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Sign SHA256SUMS
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -eu
+          # The public key the CLI carries: without one, installed CLIs
+          # install no update at all, so don't ship a release that has none.
+          pub=$(sed -n 's/^const releasePublicKey = "\(.*\)"$/\1/p' internal/selfupdate/signify.go)
+          if [ -z "$pub" ]; then
+            echo "releasePublicKey in internal/selfupdate/signify.go is empty: set it before releasing (DRIVETEK.md, Release signing key)" >&2
+            exit 1
+          fi
+          if [ -z "${RELEASE_SIGNING_KEY}" ]; then
+            echo "RELEASE_SIGNING_KEY is not set: installed CLIs would refuse an unsigned SHA256SUMS" >&2
+            exit 1
+          fi
+          key="${RUNNER_TEMP}/release.sec"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "${RELEASE_SIGNING_KEY}" > "$key"
+          chmod 600 "$key"
+          signify-openbsd -S -s "$key" -m dist/SHA256SUMS -x dist/SHA256SUMS.sig
+
+          # The same check the CLI makes, against the key it carries.
+          printf 'untrusted comment: Drivetek Connect CLI release public key\n%s\n' "$pub" > "${RUNNER_TEMP}/release.pub"
+          signify-openbsd -V -p "${RUNNER_TEMP}/release.pub" -x dist/SHA256SUMS.sig -m dist/SHA256SUMS
 
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
@@ -270,6 +596,7 @@ jobs:
           files: |
             dist/drivetek-connect_*
             dist/SHA256SUMS
+            dist/SHA256SUMS.sig
           body: |
             Drivetek Connect CLI ${{ env.VERSION }}, built on fosrl/cli ${{ env.UPSTREAM_VERSION }}. ${{ env.VERSION }} is the Drivetek version all the Drivetek Connect apps share and release together; ${{ env.UPSTREAM_VERSION }} is the upstream release this one is rebased on.
 
@@ -279,6 +606,6 @@ jobs:
             curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/drivetek/get-cli.sh | sh
             ```
 
-            or `drivetek-connect update`. On Windows, run `drivetek-connect_windows_installer.msi`, or `drivetek-connect update`. Every download is checked against `SHA256SUMS`.
+            or `drivetek-connect update`. On Windows, run `drivetek-connect_windows_installer.msi`, or `drivetek-connect update`. Every download is checked against `SHA256SUMS`, which `SHA256SUMS.sig` signs (signify).
 
             Based on fosrl/cli by Fossorial, Inc., AGPL-3.0: https://github.com/fosrl/cli

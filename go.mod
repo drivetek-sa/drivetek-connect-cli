@@ -2,7 +2,7 @@ module github.com/t1nk333r/drivetek-connect-cli
 
 go 1.26.0
 
-toolchain go1.26.10
+toolchain go1.26.12
 
 require (
 	github.com/Masterminds/semver/v3 v3.5.0
@@ -21,7 +21,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.48.0
 )
@@ -137,7 +137,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
@@ -173,3 +173,8 @@ require (
 // replace github.com/fosrl/olm => ../olm
 
 // replace github.com/fosrl/newt => ../newt
+
+// The desktop fork's patched olm (security fixes), copied from
+// drivetek-connect-desktop/third_party/olm; see third_party/olm/DRIVETEK-PATCH.md
+// and DRIVETEK.md.
+replace github.com/fosrl/olm => ./third_party/olm

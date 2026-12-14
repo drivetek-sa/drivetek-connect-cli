@@ -313,3 +313,46 @@ func (c *Client) IsRunning() bool {
 
 	return true
 }
+
+// TunnelState is what Client.State found on the client's socket or pipe.
+type TunnelState int
+
+const (
+	// TunnelStopped: nothing answers.
+	TunnelStopped TunnelState = iota
+	// TunnelRunning: a tunnel answers this user.
+	TunnelRunning
+	// TunnelDenied: a tunnel is there, but its socket or pipe refuses this
+	// user (EACCES/EPERM, ERROR_ACCESS_DENIED): another user's tunnel, a
+	// root/SYSTEM one, or a client service an older CLI installed, which
+	// has no owner.
+	TunnelDenied
+)
+
+// State reports whether a tunnel runs on the client's socket and whether
+// this user may use it. IsRunning alone reports a tunnel that refuses this
+// user as stopped, so `up` would start a second one: under sudo that
+// replaces the first one's socket, leaving it running with none.
+func (c *Client) State() TunnelState {
+	if c.IsRunning() {
+		return TunnelRunning
+	}
+	if socketAccessDenied(c.socketPath) {
+		return TunnelDenied
+	}
+	return TunnelStopped
+}
+
+// SocketPath is the socket or pipe this client talks to.
+func (c *Client) SocketPath() string {
+	return c.socketPath
+}
+
+// DeniedHint explains a TunnelDenied state: whose tunnel it may be, how to
+// reach it (sudo or an elevated prompt, see elevateHint), and that a client
+// service an older CLI installed must be reinstalled to let its user in.
+func (c *Client) DeniedHint() string {
+	return fmt.Sprintf("A tunnel is running on %s, but it belongs to another user or to %s. %s\n"+
+		"If it is the client service and an older CLI installed it, reinstall the service (%s) so its user can reach it.",
+		c.socketPath, adminName, elevateHint, reinstallHint)
+}

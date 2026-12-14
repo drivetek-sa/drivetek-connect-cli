@@ -6,8 +6,11 @@ RUN apk --no-cache add ca-certificates git tzdata
 # Set the working directory inside the container
 WORKDIR /app
 
-# Copy go mod and sum files
+# Copy go mod and sum files, and the patched olm that go.mod replaces
+# github.com/fosrl/olm with (./third_party/olm): `go mod download` reads its
+# go.mod, so it must be here before the rest of the source.
 COPY go.mod go.sum ./
+COPY third_party/olm ./third_party/olm
 
 # Download all dependencies
 RUN go mod download

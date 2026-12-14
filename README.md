@@ -19,6 +19,10 @@ curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drive
 
 Windows: run `drivetek-connect_windows_installer.msi` from the
 [releases](https://github.com/t1nk333r/drivetek-connect-cli/releases).
+`drivetek-connect up` and `service install` need this Program Files copy:
+on Windows `up` runs the tunnel as a temporary service, which only starts a
+binary that only administrators can change. A copy in a user folder (what
+`get-cli.sh` installs under Git Bash) works for everything else.
 
 Every download is checked against the release's `SHA256SUMS`.
 `drivetek-connect update` updates an installed copy from the same releases.

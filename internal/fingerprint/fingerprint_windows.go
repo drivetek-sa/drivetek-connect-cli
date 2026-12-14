@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -131,8 +133,24 @@ func getWindowsModelAndSerial() (string, string) {
 	return model, serial
 }
 
+// systemTool returns the full path of a program in the System32 folder. The
+// fingerprint is gathered inside the SYSTEM service too, so a bare name,
+// which exec looks up in PATH (and, on Windows, the current folder), could
+// run whatever a user put first there.
+func systemTool(name string) (string, error) {
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, name), nil
+}
+
 func windowsDiskEncrypted() bool {
-	cmd := exec.Command(`C:\Windows\System32\manage-bde.exe`, "-status", "C:")
+	manageBde, err := systemTool("manage-bde.exe")
+	if err != nil {
+		return false
+	}
+	cmd := exec.Command(manageBde, "-status", "C:")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.Output()
 
@@ -169,7 +187,11 @@ func windowsFirewallEnabled() bool {
 }
 
 func windowsDefenderEnabled() bool {
-	cmd := exec.Command("sc", "query", "WinDefend")
+	sc, err := systemTool("sc.exe")
+	if err != nil {
+		return false
+	}
+	cmd := exec.Command(sc, "query", "WinDefend")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.Output()
 	if err != nil {
@@ -200,7 +222,11 @@ func windowsAutoUpdatesEnabled() bool {
 }
 
 func windowsTPMAvailable() bool {
-	cmd := exec.Command("sc", "query", "tpm")
+	sc, err := systemTool("sc.exe")
+	if err != nil {
+		return false
+	}
+	cmd := exec.Command(sc, "query", "tpm")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.Output()
 	if err != nil {

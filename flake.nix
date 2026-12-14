@@ -24,8 +24,14 @@
           # The upstream release this branch is rebased on; the Drivetek
           # version (version.Number) stays "dev" in a Nix build.
           version = pkgs.lib.removeSuffix "\n" (builtins.readFile ./UPSTREAM_VERSION);
+          # The whole repository (what git tracks), including
+          # third_party/olm, which go.mod's replace points at. Don't filter
+          # it out: the vendor step copies it into vendor/.
           src = ./.;
 
+          # Covers every module in go.sum and the vendored third_party/olm,
+          # so it changes whenever either does: run `nix build` once and
+          # paste the hash its "got:" line reports (DRIVETEK.md, "Nix").
           vendorHash = "sha256-4T2E77KufNzthvsNQAFrlq9trSnjor+W6GtRE3bFAg8=";
 
           ldflags = [

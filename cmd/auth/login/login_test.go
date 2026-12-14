@@ -125,3 +125,16 @@ func mustMarshalOrgs(t *testing.T, orgs []api.Org) string {
 
 	return string(b)
 }
+
+func TestValidDeviceCode(t *testing.T) {
+	for _, code := range []string{"ABCD", "ABCD-EFGH", "abcd1234", "A1B2-C3D4-E5F6-G7H8-I9J0-K1L2-M3N4"[:32]} {
+		if !validDeviceCode(code) {
+			t.Errorf("validDeviceCode(%q) = false, want true", code)
+		}
+	}
+	for _, code := range []string{"", "ABC", "ABCD&user=x", "ABCD EFGH", "AB\x1b[2J", "ABCD\n", "ÄBCD", "A23456789012345678901234567890123"} {
+		if validDeviceCode(code) {
+			t.Errorf("validDeviceCode(%q) = true, want false", code)
+		}
+	}
+}

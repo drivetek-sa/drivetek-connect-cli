@@ -498,9 +498,19 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 
 	// Check if a client is already running
 	olmClient := olm.NewClient(olm.CLISocketPath())
-	if olmClient.IsRunning() {
+	switch olmClient.State() {
+	case olm.TunnelRunning:
 		err := errors.New("a client is already running")
 		logger.Error("Error: %v", err)
+		return err
+	case olm.TunnelDenied:
+		// Another user's tunnel, or root's/SYSTEM's: starting a second one
+		// would replace its socket (under sudo) and leave it running
+		// without one.
+		err := errors.New("a client is already running for another user")
+		logger.Error("Error: %v", err)
+		logger.Info("%s", olmClient.DeniedHint())
+		logger.Info("Stop it first (with sudo, or from an elevated prompt on Windows: 'drivetek-connect down'). If none is running, a crashed tunnel may have left %s; remove it as root.", olmClient.SocketPath())
 		return err
 	}
 
@@ -760,6 +770,15 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 			//   with DRIVETEK_CONNECT_OLM_ID (not a secret) naming the ones chosen here
 			// - DRIVETEK_CONNECT_CREDENTIALS_FILE, the file with the user's own credentials
 			shellCmd := "export " + subprocessEnv + "=1 && "
+			// The root process gives its API socket to this user (see
+			// olm.TunnelAPIOwner); root alone may use it otherwise.
+			if owner, err := olm.InvokingUserOwner(); err != nil {
+				removeCredentialsFile()
+				logger.Error("Error: %v", err)
+				return err
+			} else if owner != "" {
+				shellCmd += "export " + olm.APIOwnerEnv + "=" + shellQuote(owner) + " && "
+			}
 			if credentialsFromKeyring {
 				shellCmd += "export " + subprocessEnvFromKeyring + "=1 && "
 				shellCmd += "export " + subprocessEnvOlmID + "=" + shellQuote(olmID) + " && "
@@ -886,6 +905,14 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 	// `status`/`down`/`logs` can find this instance.
 	socketPath := olm.CLISocketPath()
 
+	// Only root/SYSTEM, administrators and this owner may use the API (see
+	// olm.TunnelAPIOwner).
+	apiOwner, err := olm.TunnelAPIOwner()
+	if err != nil {
+		logger.Error("Error: %v", err)
+		return err
+	}
+
 	upstreamDNS := make([]string, 0, len(opts.UpstreamDNS))
 	for _, server := range opts.UpstreamDNS {
 		server = strings.TrimSpace(server)
@@ -938,9 +965,16 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 		EnableAPI:  enableAPI,
 		SocketPath: socketPath,
 		HTTPAddr:   opts.HTTPAddr,
-		Version:    versionpkg.Reported(),
-		Agent:      defaultAgent,
-		OlmVersion: versionpkg.OlmVersionOverride,
+		// The vendored olm (third_party/olm): restricted, the API refuses
+		// /connect and /metadata, so the owner can't point this root/SYSTEM
+		// tunnel at another server or fake its posture. /exit and
+		// /switch-org stay, for `down` and the org switch.
+		RestrictAPI:               true,
+		APISocketOwner:            apiOwner,
+		RestrictAPIOwnerLifecycle: true,
+		Version:                   versionpkg.Reported(),
+		Agent:                     defaultAgent,
+		OlmVersion:                versionpkg.OlmVersionOverride,
 		// Spawn the drivetek-connect binary itself in watchdog mode after a DNS
 		// override is installed. The watchdog will reset DNS if this
 		// process dies before it can restore the original configuration.
@@ -1035,7 +1069,10 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 	}
 
 	if enableAPI {
-		_ = olm.StartApi()
+		if err := olm.StartApi(); err != nil {
+			// The tunnel still runs; `status` and `down` can't reach it.
+			logger.Error("Error: %v", err)
+		}
 	}
 
 	// Run StartTunnel in a goroutine so org switching can restart it
@@ -1060,8 +1097,9 @@ func setupLogFile(logPath string) error {
 		log.Printf("Warning: failed to rotate log file: %v", err)
 	}
 
-	// Open log file for appending
-	file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o666)
+	// Open log file for appending. This runs as root (or SYSTEM): never
+	// through a link (see openLogFile).
+	file, err := openLogFile(logPath)
 	if err != nil {
 		return fmt.Errorf("failed to open log file: %v", err)
 	}

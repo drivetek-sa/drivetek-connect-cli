@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
 	"github.com/t1nk333r/drivetek-connect-cli/internal/svcmgr"
 	"golang.org/x/sys/windows/svc"
 )
@@ -22,6 +23,14 @@ func runWindowsMachineClient(id, secret string, upArgs []string) error {
 	envVars := map[string]string{
 		"DRIVETEK_CONNECT_CLIENT_ID":     id,
 		"DRIVETEK_CONNECT_CLIENT_SECRET": secret,
+	}
+	// The tunnel's pipe goes to this user (and SYSTEM and Administrators).
+	owner, err := olm.InvokingUserOwner()
+	if err != nil {
+		return err
+	}
+	if owner != "" {
+		envVars[olm.APIOwnerEnv] = owner
 	}
 
 	spec := svcmgr.Spec{

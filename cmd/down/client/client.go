@@ -30,9 +30,15 @@ func clientDownMain(cmd *cobra.Command) error {
 	client := olm.NewClient("")
 
 	// Check if client is running
-	if !client.IsRunning() {
+	switch client.State() {
+	case olm.TunnelStopped:
 		err := errors.New("no client is currently running")
 		logger.Info("Error: %v", err)
+		return err
+	case olm.TunnelDenied:
+		err := errors.New("a client is running, but this user may not stop it")
+		logger.Error("Error: %v", err)
+		logger.Info("%s", client.DeniedHint())
 		return err
 	}
 

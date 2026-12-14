@@ -45,3 +45,23 @@ if (detect_platform) >/dev/null 2>&1; then
     exit 1
 fi
 printf 'PASS: unsupported architecture is rejected\n'
+
+# root_only_dir: owned by root and not writable by group or others.
+check_root_only() {
+    expected=$1
+    owner_and_mode() { printf '%s' "$test_owner_mode"; }
+    test_owner_mode=$2
+    if root_only_dir /; then actual=yes; else actual=no; fi
+    if [ "$actual" != "$expected" ]; then
+        printf 'FAIL: root_only_dir with "%s": expected %s, got %s\n' "$2" "$expected" "$actual" >&2
+        exit 1
+    fi
+    printf 'PASS: root_only_dir with "%s" -> %s\n' "$2" "$actual"
+}
+check_root_only yes "0 755"
+check_root_only yes "0 1755"
+check_root_only no "501 755"
+check_root_only no "0 775"
+check_root_only no "0 757"
+check_root_only no "0 1777"
+check_root_only no "0 1775"

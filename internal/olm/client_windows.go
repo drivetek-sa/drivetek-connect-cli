@@ -12,8 +12,16 @@ import (
 	"time"
 
 	"github.com/Microsoft/go-winio"
+	"golang.org/x/sys/windows"
 
 	"github.com/t1nk333r/drivetek-connect-cli/internal/winpipe"
+)
+
+// adminName, elevateHint and reinstallHint fill Client.DeniedHint.
+const (
+	adminName     = "SYSTEM"
+	elevateHint   = "Run the command from an elevated (Run as administrator) prompt to use it."
+	reinstallHint = "drivetek-connect service install client ... from an elevated prompt"
 )
 
 // defaultSocketPath is the named pipe the Drivetek Connect desktop app's
@@ -31,8 +39,13 @@ const legacySocketPath = `\\.\pipe\drivetek-connect-olm`
 // (`drivetek-connect up client`, including under `drivetek-connect service install client`)
 // listens on. It is
 // distinct from defaultSocketPath so the service can't collide with the
-// desktop app's olm instance on the same machine.
-const ServiceSocketPath = `\\.\pipe\drivetek-connect-cli-client`
+// desktop app's olm instance on the same machine. Like the desktop app's,
+// it is under ProtectedPrefix\Administrators, so only SYSTEM and
+// administrators can create it, and olm gives it a DACL of SYSTEM,
+// Administrators and the user who started the tunnel (TunnelAPIOwner).
+// Before, it was \\.\pipe\drivetek-connect-cli-client, which olm let Everyone
+// open and any user could create first.
+const ServiceSocketPath = `\\.\pipe\ProtectedPrefix\Administrators\DrivetekConnectCLI\client`
 
 // CompanionAgentName is the OLM agent identifier used by the Drivetek Connect
 // desktop app on Windows.
@@ -84,6 +97,11 @@ func resolveClientSocketPath() string {
 	if socketExists(ServiceSocketPath) {
 		return ServiceSocketPath
 	}
+	// The CLI's tunnel, but this user may not open it: name it, so
+	// status and down say whose it is rather than that nothing runs.
+	if socketAccessDenied(ServiceSocketPath) {
+		return ServiceSocketPath
+	}
 	return defaultSocketPath
 }
 
@@ -92,21 +110,21 @@ func newHTTPTransport(socketPath string) *http.Transport {
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			defer cancel()
-			if isDesktopPipe(socketPath) {
-				// The desktop app's tunnel runs as SYSTEM. Check that
-				// before any request goes out, on the old name and the
-				// new: the answers carry the session and tunnel state.
+			// The desktop app's tunnel and the CLI's client service run
+			// as SYSTEM. Check that before any request goes out: the
+			// answers carry the session and tunnel state, and /exit or
+			// /switch-org sent to an impostor would tell it what to do
+			// next. The desktop app's old name, which any user could
+			// create, must also be served by the installed app.
+			switch {
+			case strings.EqualFold(socketPath, legacySocketPath):
+				return winpipe.DialLegacy(ctx, socketPath)
+			case strings.EqualFold(socketPath, defaultSocketPath), strings.EqualFold(socketPath, ServiceSocketPath):
 				return winpipe.DialSystem(ctx, socketPath)
 			}
 			return winio.DialPipeContext(ctx, socketPath)
 		},
 	}
-}
-
-// isDesktopPipe reports whether path is one of the desktop app's tunnel
-// pipes, which only its SYSTEM tunnel service may serve.
-func isDesktopPipe(path string) bool {
-	return strings.EqualFold(path, defaultSocketPath) || strings.EqualFold(path, legacySocketPath)
 }
 
 func socketExists(path string) bool {
@@ -129,4 +147,22 @@ func pipeMissing(path string) bool {
 	}
 	conn.Close()
 	return false
+}
+
+// socketAccessDenied reports whether the pipe path exists but refuses this
+// user (ERROR_ACCESS_DENIED): its DACL lets in only SYSTEM, Administrators
+// and the tunnel's owner.
+func socketAccessDenied(path string) bool {
+	timeout := 1 * time.Second
+	conn, err := winio.DialPipe(path, &timeout)
+	if err != nil {
+		return isAccessDenied(err)
+	}
+	conn.Close()
+	return false
+}
+
+// isAccessDenied reports whether err is ERROR_ACCESS_DENIED.
+func isAccessDenied(err error) bool {
+	return errors.Is(err, windows.ERROR_ACCESS_DENIED)
 }

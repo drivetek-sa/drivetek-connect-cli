@@ -41,6 +41,7 @@ func TestParseChecksums(t *testing.T) {
 }
 
 func TestDownloadRefusesUnverifiable(t *testing.T) {
+	useTestKey(t)
 	dir := t.TempDir()
 	base := "https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/"
 
@@ -51,6 +52,13 @@ func TestDownloadRefusesUnverifiable(t *testing.T) {
 	if _, err := Download(context.Background(), rel, "drivetek-connect_linux_amd64", dir); err == nil ||
 		!strings.Contains(err.Error(), version.ChecksumsAsset) {
 		t.Fatalf("Download without %s: %v", version.ChecksumsAsset, err)
+	}
+
+	// No SHA256SUMS.sig: nothing is downloaded either.
+	rel.Assets[version.ChecksumsAsset] = base + version.ChecksumsAsset
+	if _, err := Download(context.Background(), rel, "drivetek-connect_linux_amd64", dir); err == nil ||
+		!strings.Contains(err.Error(), SignatureAsset) {
+		t.Fatalf("Download without %s: %v", SignatureAsset, err)
 	}
 
 	// An asset URL outside the fork's releases is refused before any request.
@@ -86,7 +94,9 @@ func TestInstall(t *testing.T) {
 	rel := &version.Release{Tag: "dtc-cli-1.5", Version: "1.5", Assets: map[string]string{
 		asset:                  base + asset,
 		version.ChecksumsAsset: base + version.ChecksumsAsset,
+		SignatureAsset:         base + SignatureAsset,
 	}}
+	sign := useTestKey(t)
 
 	defer func(rt http.RoundTripper) { http.DefaultTransport = rt }(http.DefaultTransport)
 
@@ -97,9 +107,11 @@ func TestInstall(t *testing.T) {
 	}
 
 	// A wrong checksum leaves the old binary alone and nothing behind.
+	badSums := "# release dtc-cli-1.5\n" + strings.Repeat("0", 64) + "  " + asset + "\n"
 	http.DefaultTransport = fakeGitHub{
 		base + asset:                  newBinary,
-		base + version.ChecksumsAsset: strings.Repeat("0", 64) + "  " + asset + "\n",
+		base + version.ChecksumsAsset: badSums,
+		base + SignatureAsset:         sign(badSums),
 	}
 	if err := Install(context.Background(), rel, exe); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("Install with a bad checksum: %v", err)
@@ -111,10 +123,37 @@ func TestInstall(t *testing.T) {
 		t.Fatalf("left files behind: %v", entries)
 	}
 
-	// The right checksum installs it.
+	goodSums := "# release dtc-cli-1.5\n" + hex.EncodeToString(sum[:]) + "  " + asset + "\n"
+
+	// The right checksum with a signature that doesn't match is refused.
 	http.DefaultTransport = fakeGitHub{
 		base + asset:                  newBinary,
-		base + version.ChecksumsAsset: hex.EncodeToString(sum[:]) + "  " + asset + "\n",
+		base + version.ChecksumsAsset: goodSums,
+		base + SignatureAsset:         sign(badSums),
+	}
+	if err := Install(context.Background(), rel, exe); err == nil || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("Install with a bad signature: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("binary replaced despite a bad signature: %q", got)
+	}
+
+	// A signed SHA256SUMS of another release is refused.
+	otherSums := "# release dtc-cli-1.4\n" + hex.EncodeToString(sum[:]) + "  " + asset + "\n"
+	http.DefaultTransport = fakeGitHub{
+		base + asset:                  newBinary,
+		base + version.ChecksumsAsset: otherSums,
+		base + SignatureAsset:         sign(otherSums),
+	}
+	if err := Install(context.Background(), rel, exe); err == nil || !strings.Contains(err.Error(), "not for release dtc-cli-1.5") {
+		t.Fatalf("Install with another release's SHA256SUMS: %v", err)
+	}
+
+	// The right checksum, signed, installs it.
+	http.DefaultTransport = fakeGitHub{
+		base + asset:                  newBinary,
+		base + version.ChecksumsAsset: goodSums,
+		base + SignatureAsset:         sign(goodSums),
 	}
 	if err := Install(context.Background(), rel, exe); err != nil {
 		t.Fatal(err)

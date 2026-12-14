@@ -295,6 +295,55 @@ get_sudo_cmd() {
     fi
 }
 
+# "<uid> <octal mode>" of a path, without following a symlink.
+owner_and_mode() {
+    case "$(uname -s)" in
+        Darwin*|FreeBSD*) stat -f '%u %OLp' "$1" 2>/dev/null ;;
+        *) stat -c '%u %a' "$1" 2>/dev/null ;;
+    esac
+}
+
+# Returns 0 if the folder exists, belongs to root and is not writable by
+# its group or others.
+root_only_dir() {
+    [ -d "$1" ] && [ ! -L "$1" ] || return 1
+    om=$(owner_and_mode "$1") || return 1
+    om_uid=${om%% *}
+    om_mode=${om##* }
+    [ "$om_uid" = "0" ] || return 1
+    # The last two octal digits are the group's and others' bits; 2 is write.
+    om_group=$(printf '%s' "$om_mode" | sed 's/.*\(.\)\(.\)$/\1/')
+    om_other=$(printf '%s' "$om_mode" | sed 's/.*\(.\)$/\1/')
+    case "$om_group$om_other" in
+        *[2367]*) return 1 ;;
+    esac
+    return 0
+}
+
+# On macOS with Homebrew on Intel, /usr/local/bin belongs to the user, so a
+# copy there would be theirs to change and `service install` refuses it.
+# Prints the folder to install a root-owned copy in instead (linked from
+# /usr/local/bin): the first of these whose existing folders above it all
+# belong to root and are not writable by group or others.
+macos_root_install_dir() {
+    for candidate in /usr/local/libexec/drivetek-connect /opt/drivetek-connect/bin; do
+        ok=1
+        p=$(dirname "$candidate")
+        while [ "$p" != "/" ]; do
+            if [ -e "$p" ] && ! root_only_dir "$p"; then
+                ok=""
+                break
+            fi
+            p=$(dirname "$p")
+        done
+        if [ -n "$ok" ] && { [ ! -e "$candidate" ] || root_only_dir "$candidate"; }; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Restore the default SELinux context on an installed binary.
 # The binary is downloaded to /tmp, so it carries a temp-file label
 # (e.g. user_tmp_t) that mv preserves; on SELinux-enforcing hosts systemd
@@ -366,17 +415,85 @@ install_cli() {
 
     verify_checksum "$temp_file" "$asset_name"
 
-    # Make executable before moving
-    chmod +x "$temp_file"
+    # macOS, /usr/local/bin not root's (Homebrew on Intel makes it the
+    # user's): install a root-owned copy elsewhere and link it in, so
+    # `service install` can use it (it registers the link's target).
+    link_path=""
+    case "$platform" in
+        darwin*)
+            if [ -z "$EXPLICIT_PATH" ] && [ "$install_dir" = "/usr/local/bin" ] && ! root_only_dir /usr/local/bin; then
+                if root_dir=$(macos_root_install_dir); then
+                    link_path="$final_path"
+                    install_dir="$root_dir"
+                    final_path="${root_dir}/${final_name}"
+                    if [ "$(id -u)" != "0" ]; then
+                        if ! command -v sudo >/dev/null 2>&1; then
+                            print_error "/usr/local/bin is not root's, and installing a root-owned copy in ${root_dir} needs sudo."
+                            exit 1
+                        fi
+                        sudo_cmd="sudo"
+                    fi
+                    print_status "/usr/local/bin belongs to $(stat -f '%Su' /usr/local/bin 2>/dev/null || printf 'another user'), not root: installing a root-owned copy in ${root_dir}, linked from ${link_path}"
+                else
+                    print_warning "/usr/local/bin is not root's and no root-owned folder was found for a copy; installing to /usr/local/bin."
+                fi
+            fi
+            ;;
+    esac
 
-    # Create install directory if it doesn't exist and move binary
-    if [ -n "$sudo_cmd" ]; then
-        $sudo_cmd mkdir -p "$install_dir"
-        print_status "Using sudo to install to ${install_dir}"
-        $sudo_cmd mv "$temp_file" "$final_path"
+    # Installing as root (with sudo, or run as root): copy it in owned by
+    # root, mode 0755. The downloaded file belongs to whoever ran the script,
+    # and a service (`drivetek-connect service install`) runs this binary as
+    # root, so a user-owned copy would let that user's code run as root. The
+    # services refuse to use one.
+    as_root=""
+    case "$platform" in
+        *windows*) ;;
+        *) if [ -n "$sudo_cmd" ] || [ "$(id -u)" = "0" ]; then as_root=1; fi ;;
+    esac
+    if [ -n "$as_root" ]; then
+        case "$platform" in
+            darwin*|freebsd*) root_group="wheel" ;;
+            *) root_group="root" ;;
+        esac
+        if [ -n "$sudo_cmd" ]; then
+            print_status "Using sudo to install to ${install_dir}"
+        fi
+        if [ -n "$link_path" ]; then
+            # Each missing folder root:wheel 0755, like the file; existing
+            # ones (checked by macos_root_install_dir) are left as they are.
+            for d in "$(dirname "$(dirname "$install_dir")")" "$(dirname "$install_dir")" "$install_dir"; do
+                [ -d "$d" ] || $sudo_cmd install -d -m 0755 -o root -g "$root_group" "$d"
+            done
+        else
+            $sudo_cmd mkdir -p "$install_dir"
+        fi
+        $sudo_cmd install -m 0755 -o root -g "$root_group" "$temp_file" "$final_path"
+        if [ -n "$link_path" ]; then
+            # Replaces an older copy at the link's place (as the folder's
+            # owner, no sudo needed).
+            rm -f "$link_path"
+            ln -s "$final_path" "$link_path"
+            print_status "Linked ${link_path} -> ${final_path}"
+            final_path="$link_path"
+            install_dir=$(dirname "$link_path")
+        fi
     else
+        chmod 0755 "$temp_file"
         mkdir -p "$install_dir"
         mv "$temp_file" "$final_path"
+        case "$platform" in
+            *windows*)
+                print_warning "${final_path} is for your user only. \`drivetek-connect up\` (which runs the tunnel as a"
+                print_warning "temporary service) and \`drivetek-connect service install\` need the copy that"
+                print_warning "drivetek-connect_windows_installer.msi installs in Program Files; use this one for"
+                print_warning "everything else (login, status, ssh), or install the MSI instead."
+                ;;
+            *)
+                print_warning "${final_path} belongs to you, not root: \`drivetek-connect service install\` refuses it."
+                print_warning "For a service, install system-wide with: curl -fsSL https://raw.githubusercontent.com/${REPO}/drivetek/get-cli.sh | sudo sh"
+                ;;
+        esac
     fi
 
     restore_selinux_context "$final_path" "$sudo_cmd"
@@ -418,6 +535,7 @@ main() {
     REQUESTED_VERSION="${DRIVETEK_CONNECT_CLI_VERSION:-}"
     # --path explicitly overrides everything
     parse_args "$@"
+    EXPLICIT_PATH="$CUSTOM_PATH"
 
     if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
         print_error "Neither curl nor wget is available."

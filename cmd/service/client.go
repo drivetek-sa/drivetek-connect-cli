@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/olm"
 	"github.com/t1nk333r/drivetek-connect-cli/internal/svcmgr"
 )
 
@@ -45,6 +46,17 @@ service process itself).`,
 			}
 			if opts.OrgID != "" {
 				envVars["DRIVETEK_CONNECT_ORG"] = opts.OrgID
+			}
+			// The tunnel's API socket or pipe goes to the user installing
+			// it (under sudo, SUDO_UID), besides root/SYSTEM and
+			// administrators, so they can run status and down.
+			owner, err := olm.InvokingUserOwner()
+			if err != nil {
+				logger.Error("Error: %v", err)
+				os.Exit(1)
+			}
+			if owner != "" {
+				envVars[olm.APIOwnerEnv] = owner
 			}
 
 			spec := svcmgr.Spec{

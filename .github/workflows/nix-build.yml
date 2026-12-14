@@ -6,6 +6,12 @@ on:
     paths:
       - go.mod
       - go.sum
+      - flake.nix
+      - flake.lock
+      - third_party/olm/**
+
+permissions:
+  contents: read
 
 jobs:
   nix-build:
@@ -13,9 +19,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Nix
+        # TODO(owner): pin to a full commit SHA. No pinned SHA of this action
+        # was known offline when the other actions were pinned; look up the
+        # commit of a release tag on github.com/DeterminateSystems/nix-installer-action
+        # and use "@<sha> # vX".
         uses: DeterminateSystems/nix-installer-action@main
 
       - name: Build flake package
