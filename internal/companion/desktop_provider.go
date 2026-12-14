@@ -129,9 +129,16 @@ func mapDesktopAccount(src desktopAccount, secrets UserSecrets) config.Account {
 		account.Name = &name
 	}
 	if secrets.OlmID != "" || secrets.OlmSecret != "" {
-		account.OlmCredentials = &config.OlmCredentials{
-			ID:     secrets.OlmID,
-			Secret: secrets.OlmSecret,
+		// Only credentials issued by this account's server: a server picks
+		// the user ID it reports, so the ones stored under that ID may be
+		// another server's.
+		if olmHostMatches(secrets.OlmHost, src.Hostname) {
+			account.OlmCredentials = &config.OlmCredentials{
+				ID:     secrets.OlmID,
+				Secret: secrets.OlmSecret,
+			}
+		} else {
+			logger.Debug("companion: not using the device credentials of %s: they were not issued by %s", src.UserID, src.Hostname)
 		}
 	}
 	return account
