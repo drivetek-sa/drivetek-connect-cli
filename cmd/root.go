@@ -177,6 +177,13 @@ func hasMachineClientCredentials(cmd *cobra.Command) bool {
 	if f := cmd.Flags().Lookup("secret"); f != nil && f.Changed {
 		secret = f.Value.String()
 	}
+	// The root process `up` starts gets the credentials outside its
+	// command line (cmd/up/client's subprocessCredentials), as a machine
+	// client did before with --id and --secret.
+	if os.Getenv("DRIVETEK_CONNECT_SUBPROCESS") == "1" &&
+		(os.Getenv("DRIVETEK_CONNECT_CREDENTIALS_FILE") != "" || os.Getenv("DRIVETEK_CONNECT_CREDENTIALS_FROM_KEYRING") == "1") {
+		return true
+	}
 	return id != "" && secret != ""
 }
 

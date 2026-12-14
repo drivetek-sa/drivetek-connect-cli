@@ -77,13 +77,12 @@ contract; a change there changes here):
 | OS | App | What the CLI uses |
 |---|---|---|
 | Linux | desktop 1.5+ (`drivetek-connect-client`) | daemon socket `/run/drivetek-connect-client/manager.sock` (secrets, request byte `S`), tunnel socket `/run/drivetek-connect-client/olm.sock`, accounts `~/.config/drivetek-connect-client/accounts.json`, binary `drivetek-connect-client` on `PATH` (installed check), agent name "Drivetek Connect Linux" |
-| Windows | desktop | secrets pipe `\\.\pipe\drivetek-connect-manager-cli-secrets`, tunnel pipe `\\.\pipe\drivetek-connect-olm`, accounts `%LOCALAPPDATA%\DrivetekConnect\accounts.json`, agent name "Drivetek Connect Windows" |
+| Windows | desktop | secrets pipe `\\.\pipe\ProtectedPrefix\Administrators\DrivetekConnect\manager-cli-secrets`, tunnel pipe `\\.\pipe\ProtectedPrefix\Administrators\DrivetekConnect\olm` (only administrators and SYSTEM can create pipes there; the older `\\.\pipe\drivetek-connect-manager-cli-secrets` and `\\.\pipe\drivetek-connect-olm` are tried only when these don't exist), accounts `%LOCALAPPDATA%\DrivetekConnect\accounts.json`, agent name "Drivetek Connect Windows" |
 | macOS | Mac app 1.5+ | `~/Library/Application Support/DrivetekConnect/accounts.json` and the `cli.sock` beside it, agent name "Drivetek Connect macOS" |
 
 Upstream's Windows CLI treats `\\.\pipe\pangolin-olm` as the desktop app's
 tunnel pipe (its own tunnel listens on `\\.\pipe\pangolin-client`); the same
-mapping carries over, so `defaultSocketPath` is the desktop's
-`\\.\pipe\drivetek-connect-olm` and the CLI never listens on a
+mapping carries over, so `defaultSocketPath` is the desktop's tunnel pipe and the CLI never listens on a
 `drivetek-connect-cli-olm` pipe. The Mac app keeps its secrets in its own
 Keychain and app group (`group.sa.drivetek.connect`) and hands them over
 `cli.sock`; the CLI reads neither directly. The "1.5 or later" the CLI names

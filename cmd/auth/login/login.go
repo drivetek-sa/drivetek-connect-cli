@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strings"
@@ -406,6 +407,13 @@ func loginMain(cmd *cobra.Command, opts *LoginCmdOpts) error {
 		hostname = "https://" + hostname
 	}
 
+	// The session and the device's credentials must not travel over plain
+	// http, except to a server on this computer.
+	if err := validateServerURL(hostname); err != nil {
+		logger.Error("Error: %v", err)
+		return err
+	}
+
 	// Perform web login
 	sessionToken, err := loginWithWeb(hostname, cfg.SessionCookieName, knownEmail)
 	if err != nil {
@@ -436,12 +444,10 @@ func loginMain(cmd *cobra.Command, opts *LoginCmdOpts) error {
 		return err
 	}
 
-	var newAccount config.Account
-
-	// Re-use the current account entry in case it exists
-	// This preserves OLM credentials across logout/login cycles
-	if account, exists := accountStore.Accounts[user.UserID]; exists {
-		newAccount = account
+	newAccount, err := accountForSignIn(accountStore, user.UserID, hostname)
+	if err != nil {
+		logger.Error("Error: %v", err)
+		return err
 	}
 
 	userID := user.UserID
@@ -553,4 +559,57 @@ func loginMain(cmd *cobra.Command, opts *LoginCmdOpts) error {
 	}
 
 	return nil
+}
+
+// accountForSignIn returns the account entry a sign-in to hostname as userID
+// starts from. A server chooses the user ID it reports, so an entry saved
+// under that ID may belong to another server; its device (OLM) credentials
+// must not be kept for this one (companion.OlmHostMatches, the rule the
+// desktop app applies to its own). The entry is reused, credentials
+// included, only for the same server (or the same address moved from http
+// to https). A signed-in account on another server refuses the sign-in, as
+// the desktop app does; a signed-out one is replaced, and this server's
+// credentials are fetched again.
+func accountForSignIn(store *config.AccountStore, userID, hostname string) (config.Account, error) {
+	existing, exists := store.Accounts[userID]
+	if !exists {
+		return config.Account{}, nil
+	}
+	if companion.OlmHostMatches(existing.Host, hostname) {
+		return existing, nil
+	}
+	if existing.SessionToken != "" {
+		return config.Account{}, fmt.Errorf("this server reported the same account ID as your account on %s; sign out of that account first (drivetek-connect logout)", existing.Host)
+	}
+	logger.Debug("Replacing the signed-out account %s of %s; its device credentials are not used with %s", userID, existing.Host, hostname)
+	return config.Account{}, nil
+}
+
+// validateServerURL refuses a server address that isn't https://, except
+// http:// to this computer (localhost or a loopback address), like the
+// desktop app's api.ValidateServerURL.
+func validateServerURL(hostname string) error {
+	u, err := url.Parse(hostname)
+	if err != nil || u.Hostname() == "" || u.User != nil {
+		return fmt.Errorf("%q is not a valid server address, such as https://connect.example.com", hostname)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		if isLoopbackHost(u.Hostname()) {
+			return nil
+		}
+		return fmt.Errorf("plain http:// would send your session and device credentials unencrypted; use the server's https:// address (http:// is accepted only for a server on this computer)")
+	default:
+		return fmt.Errorf("%q is not a valid server address, such as https://connect.example.com", hostname)
+	}
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

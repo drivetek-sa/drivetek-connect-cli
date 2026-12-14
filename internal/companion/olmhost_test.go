@@ -33,8 +33,8 @@ func TestOlmHostMatches(t *testing.T) {
 		{"", "", false},
 	}
 	for _, c := range cases {
-		if got := olmHostMatches(c.stored, c.host); got != c.want {
-			t.Errorf("olmHostMatches(%q, %q) = %v, want %v", c.stored, c.host, got, c.want)
+		if got := OlmHostMatches(c.stored, c.host); got != c.want {
+			t.Errorf("OlmHostMatches(%q, %q) = %v, want %v", c.stored, c.host, got, c.want)
 		}
 	}
 }

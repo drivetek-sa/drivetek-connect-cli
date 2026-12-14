@@ -471,6 +471,22 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 		opts.MatchDomains = cfg.GetStringSlice("up.match_domains_dns")
 	}
 
+	// Set when we were spawned by a parent `drivetek-connect up` that has already
+	// resolved settings and forwarded them as flags.
+	isSubprocess := os.Getenv(subprocessEnv) == "1"
+
+	// The parent hands the credentials over outside the command line (see
+	// subprocessCredentials); from here on they are used as if passed with
+	// --id and --secret, as before.
+	if isSubprocess && opts.ID == "" && opts.Secret == "" {
+		id, secret, err := subprocessCredentials(accountStore, opts.Endpoint)
+		if err != nil {
+			logger.Error("Error: %v", err)
+			return err
+		}
+		opts.ID, opts.Secret = id, secret
+	}
+
 	if opts.ID == "" && opts.Secret == "" {
 		if state := companion.StateFromContext(cmd.Context()); state.Enabled {
 			err := fmt.Errorf("companion mode is enabled, so connect from %s", state.ProviderName)
@@ -496,14 +512,24 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 
 	credentialsFromKeyring := olmID == "" && olmSecret == ""
 
-	// Set when we were spawned by a parent `drivetek-connect up` that has already
-	// resolved settings and forwarded them as flags.
-	isSubprocess := os.Getenv("DRIVETEK_CONNECT_SUBPROCESS") == "1"
-
 	// Determine endpoint early
 	var endpoint string
 	if opts.Endpoint != "" {
 		endpoint = opts.Endpoint
+		// The account's device credentials go only to the server that
+		// issued them.
+		if credentialsFromKeyring {
+			activeAccount, err := accountStore.ActiveAccount()
+			if err != nil {
+				logger.Error("Error: %v. Run `drivetek-connect login` to login", err)
+				return err
+			}
+			if !companion.OlmHostMatches(activeAccount.Host, endpoint) {
+				err := fmt.Errorf("--endpoint %s is not your account's server (%s); pass --id and --secret for another server", endpoint, activeAccount.Host)
+				logger.Error("Error: %v", err)
+				return err
+			}
+		}
 	} else if credentialsFromKeyring {
 		activeAccount, err := accountStore.ActiveAccount()
 		if err != nil {
@@ -699,27 +725,52 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 			return nil
 		}
 
-		// OLM credentials are always included (from flags, config, or newly created)
-		cmdArgs := append([]string{"up", "client", "--id", olmID, "--secret", olmSecret}, forwardArgs...)
+		// The OLM credentials are not on the command line: the root process
+		// would show the secret to every local user for as long as the
+		// tunnel runs, and sudo logs the command. See subprocessCredentials.
+		cmdArgs := append([]string{"up", "client"}, forwardArgs...)
+
+		// The user's own --id/--secret go through a file only this user can
+		// read, which the root process deletes once read. Removed here too
+		// if the process never starts, and after it connects.
+		var credentialsFile string
+		if !credentialsFromKeyring {
+			var err error
+			credentialsFile, err = writeCredentialsFile(olmID, olmSecret)
+			if err != nil {
+				logger.Error("Error: %v", err)
+				return err
+			}
+		}
+		removeCredentialsFile := func() {
+			if credentialsFile != "" {
+				_ = os.Remove(credentialsFile)
+			}
+		}
 
 		// Create command - subprocess should run with elevated permissions
 		var procCmd *exec.Cmd
 		if runtime.GOOS != "windows" {
-			// Build shell command with proper quoting using printf %q
 			var shellArgs []string
 			shellArgs = append(shellArgs, executable)
 			shellArgs = append(shellArgs, cmdArgs...)
 			// Export environment variables:
 			// - DRIVETEK_CONNECT_SUBPROCESS=1 to indicate this is a spawned subprocess (not direct user invocation)
-			// - DRIVETEK_CONNECT_CREDENTIALS_FROM_KEYRING=1 to indicate credentials came from config
-			shellCmd := "export DRIVETEK_CONNECT_SUBPROCESS=1 && "
+			// - DRIVETEK_CONNECT_CREDENTIALS_FROM_KEYRING=1 to indicate credentials came from config,
+			//   with DRIVETEK_CONNECT_OLM_ID (not a secret) naming the ones chosen here
+			// - DRIVETEK_CONNECT_CREDENTIALS_FILE, the file with the user's own credentials
+			shellCmd := "export " + subprocessEnv + "=1 && "
 			if credentialsFromKeyring {
-				shellCmd += "export DRIVETEK_CONNECT_CREDENTIALS_FROM_KEYRING=1 && "
+				shellCmd += "export " + subprocessEnvFromKeyring + "=1 && "
+				shellCmd += "export " + subprocessEnvOlmID + "=" + shellQuote(olmID) + " && "
+			} else {
+				shellCmd += "export " + subprocessEnvCredentialsFile + "=" + shellQuote(credentialsFile) + " && "
 			}
 			// Build command: nohup executable args >/dev/null 2>&1 &
+			// Single-quoted: these include values the server chose.
 			shellCmd += "nohup"
 			for _, arg := range shellArgs {
-				shellCmd += " " + fmt.Sprintf("%q", arg)
+				shellCmd += " " + shellQuote(arg)
 			}
 			shellCmd += " >/dev/null 2>&1 &"
 
@@ -741,6 +792,7 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 
 		// Start the process
 		if err := procCmd.Start(); err != nil {
+			removeCredentialsFile()
 			logger.Error("Error: failed to start detached process: %v", err)
 			return err
 		}
@@ -748,6 +800,7 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 		// Wait for sudo to complete (password prompt + subprocess start)
 		// The shell wrapper backgrounds the subprocess, so sudo exits immediately
 		if err := procCmd.Wait(); err != nil {
+			removeCredentialsFile()
 			logger.Error("Error: failed to start subprocess: %v", err)
 			return err
 		}
@@ -797,6 +850,8 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 				return "Starting"
 			},
 		})
+		// The root process has read (and deleted) it by now, or stopped.
+		removeCredentialsFile()
 		if err != nil {
 			logger.Error("Error: %v", err)
 			return err
@@ -858,7 +913,7 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 	// - Parent process passing id/secret from config (should fetch userToken)
 	// - User directly passing id/secret (should NOT fetch userToken)
 	var userToken string
-	credentialsFromKeyringEnv := os.Getenv("DRIVETEK_CONNECT_CREDENTIALS_FROM_KEYRING")
+	credentialsFromKeyringEnv := os.Getenv(subprocessEnvFromKeyring)
 	credentialsFromKeyring = credentialsFromKeyringEnv == "1" || credentialsFromKeyring
 	if credentialsFromKeyring {
 		// Credentials came from config, fetch userToken from secrets

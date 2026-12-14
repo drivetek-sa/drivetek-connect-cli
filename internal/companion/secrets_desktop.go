@@ -26,7 +26,7 @@ type UserSecrets struct {
 	OlmID        string `json:"olmId,omitempty"`
 	OlmSecret    string `json:"olmSecret,omitempty"`
 	// OlmHost is the server that issued OlmID and OlmSecret (desktop app 1.7
-	// and later). They are used only with that server: see olmHostMatches.
+	// and later). They are used only with that server: see OlmHostMatches.
 	OlmHost string `json:"olmHost,omitempty"`
 }
 

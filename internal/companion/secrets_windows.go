@@ -3,27 +3,53 @@
 package companion
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"os"
 	"time"
 
-	"github.com/Microsoft/go-winio"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/winpipe"
 )
 
-const cliSecretsPipePath = `\\.\pipe\drivetek-connect-manager-cli-secrets`
+// cliSecretsPipePath is the manager service's secrets pipe. It is under
+// ProtectedPrefix\Administrators, where only administrators and SYSTEM can
+// create a pipe, so another local user can't pose as the manager.
+const cliSecretsPipePath = `\\.\pipe\ProtectedPrefix\Administrators\DrivetekConnect\manager-cli-secrets`
+
+// legacyCLISecretsPipePath is the pipe of desktop apps from before the move
+// under ProtectedPrefix, tried only when cliSecretsPipePath doesn't exist.
+const legacyCLISecretsPipePath = `\\.\pipe\drivetek-connect-manager-cli-secrets`
 
 // pipeSecretsClient asks the Drivetek Connect Manager service for secrets over its
 // named pipe.
 type pipeSecretsClient struct {
-	pipePath string
+	pipePath       string
+	legacyPipePath string
 }
 
 func newPipeSecretsClient() SecretsClient {
-	return &pipeSecretsClient{pipePath: cliSecretsPipePath}
+	return &pipeSecretsClient{pipePath: cliSecretsPipePath, legacyPipePath: legacyCLISecretsPipePath}
 }
 
 func (c *pipeSecretsClient) GetUserSecrets(userID string) (UserSecrets, error) {
-	timeout := 3 * time.Second
-	conn, err := winio.DialPipe(c.pipePath, &timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	// Every pipe, old name or new, must be served by the manager service
+	// (SYSTEM) before the request goes out: the answer is the user's
+	// session and tunnel credentials.
+	conn, err := winpipe.DialSystem(ctx, c.pipePath)
+	// An older desktop app only when the current pipe doesn't exist: one
+	// that exists but refuses, is busy or isn't served by SYSTEM is not a
+	// reason to try a name any user could have created.
+	if err != nil && errors.Is(err, os.ErrNotExist) && c.legacyPipePath != "" {
+		legacy, legacyErr := winpipe.DialSystem(ctx, c.legacyPipePath)
+		if legacyErr == nil {
+			conn, err = legacy, nil
+		} else if !errors.Is(legacyErr, os.ErrNotExist) {
+			err = legacyErr
+		}
+	}
 	if err != nil {
 		return UserSecrets{}, fmt.Errorf("connect to manager secrets pipe: %w", err)
 	}

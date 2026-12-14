@@ -11,7 +11,7 @@ import (
 // issued them (olmHost), because its secrets are keyed by user ID alone and a
 // server chooses the user ID it reports: without the check, a server could
 // claim another server's user and be handed that user's device credentials.
-// olmHostMatches is the desktop app's secrets.OlmHostMatches (with
+// OlmHostMatches is the desktop app's secrets.OlmHostMatches (with
 // config.SameServer and config.IsDefaultServer); keep the two in step.
 
 // builtInServers is Drivetek's server (the desktop app's
@@ -20,12 +20,12 @@ import (
 // gets no unbound credentials here, and the CLI recovers its own.
 var builtInServers = []string{"https://p.aloqaili.xyz"}
 
-// olmHostMatches reports whether OLM credentials recorded for stored may be
+// OlmHostMatches reports whether OLM credentials recorded for stored may be
 // used with host, the server of the account they come with. Credentials with
 // no server recorded (from a desktop app before 1.7, or the Mac app) count
 // only for the built-in server. Credentials from an http:// address may be
 // used with the same address over https://, not the reverse.
-func olmHostMatches(stored, host string) bool {
+func OlmHostMatches(stored, host string) bool {
 	if stored == "" {
 		return isBuiltInServer(host)
 	}

@@ -132,7 +132,7 @@ func mapDesktopAccount(src desktopAccount, secrets UserSecrets) config.Account {
 		// Only credentials issued by this account's server: a server picks
 		// the user ID it reports, so the ones stored under that ID may be
 		// another server's.
-		if olmHostMatches(secrets.OlmHost, src.Hostname) {
+		if OlmHostMatches(secrets.OlmHost, src.Hostname) {
 			account.OlmCredentials = &config.OlmCredentials{
 				ID:     secrets.OlmID,
 				Secret: secrets.OlmSecret,
