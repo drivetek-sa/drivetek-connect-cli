@@ -1,10 +1,10 @@
 ## drivetek-connect up site
 
-Start a site connection (Newt)
+Start the site connector
 
 ### Synopsis
 
-Bring up a site tunnel using Newt, embedded directly in the Drivetek Connect CLI.
+Bring up a site tunnel with the site connector, embedded directly in the Drivetek Connect CLI.
 
 This accepts the same flags and environment variables as the standalone
 newt binary. Run 'drivetek-connect up site --help' to see them.

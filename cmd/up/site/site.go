@@ -30,8 +30,8 @@ import (
 func SiteUpCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "site",
-		Short: "Start a site connection (Newt)",
-		Long: `Bring up a site tunnel using Newt, embedded directly in the Drivetek Connect CLI.
+		Short: "Start the site connector",
+		Long: `Bring up a site tunnel with the site connector, embedded directly in the Drivetek Connect CLI.
 
 This accepts the same flags and environment variables as the standalone
 newt binary. Run 'drivetek-connect up site --help' to see them.`,

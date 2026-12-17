@@ -1,6 +1,6 @@
 ## drivetek-connect service logs site
 
-Follow the site (Newt) background service logs
+Follow the site connector background service logs
 
 ### Synopsis
 

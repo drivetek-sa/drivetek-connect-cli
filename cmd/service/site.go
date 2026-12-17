@@ -27,7 +27,7 @@ func siteInstallCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "site",
-		Short: "Install and start the site (Newt) background service",
+		Short: "Install and start the site connector background service",
 		Long: `Install a background service for this site, then start it immediately.
 
 Credentials can be given directly (--id, --secret, --endpoint) or via a
@@ -87,7 +87,7 @@ any that are set override the file's values.`,
 
 			spec := svcmgr.Spec{
 				Name:        siteServiceName,
-				DisplayName: "Drivetek Connect CLI Site (Newt)",
+				DisplayName: "Drivetek Connect CLI Site Connector",
 				Description: "Runs 'drivetek-connect up site' persistently in the background",
 				Args:        siteArgs,
 				EnvVars:     envVars,
@@ -116,7 +116,7 @@ any that are set override the file's values.`,
 func siteUninstallCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "site",
-		Short: "Stop and remove the site (Newt) background service",
+		Short: "Stop and remove the site connector background service",
 		Run: func(cmd *cobra.Command, args []string) {
 			if err := svcmgr.Uninstall(siteServiceName); err != nil {
 				logger.Error("Error: %v", err)
@@ -130,7 +130,7 @@ func siteUninstallCmd() *cobra.Command {
 func siteStatusCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "site",
-		Short: "Show the site (Newt) background service status",
+		Short: "Show the site connector background service status",
 		Run: func(cmd *cobra.Command, args []string) {
 			out, err := svcmgr.Status(siteServiceName)
 			if err != nil {
@@ -147,7 +147,7 @@ func siteLogsCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "site",
-		Short: "Follow the site (Newt) background service logs",
+		Short: "Follow the site connector background service logs",
 		Long:  "Stream the site service's log output.",
 		Run: func(cmd *cobra.Command, args []string) {
 			if err := svcmgr.Follow(siteServiceName, opts.Lines); err != nil {
