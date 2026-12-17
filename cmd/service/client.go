@@ -1,10 +1,12 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
+	"github.com/t1nk333r/drivetek-connect-cli/internal/enrollment"
 	"github.com/t1nk333r/drivetek-connect-cli/internal/logger"
 	"github.com/t1nk333r/drivetek-connect-cli/internal/svcmgr"
 )
@@ -21,10 +23,12 @@ const clientServiceName = svcmgr.ClientServiceName
 
 func clientInstallCmd() *cobra.Command {
 	opts := struct {
-		ID       string
-		Secret   string
-		Endpoint string
-		OrgID    string
+		ID             string
+		Secret         string
+		Endpoint       string
+		OrgID          string
+		EnrollmentKey  string
+		EnrollmentName string
 	}{}
 
 	cmd := &cobra.Command{
@@ -34,9 +38,47 @@ func clientInstallCmd() *cobra.Command {
 immediately.
 
 Intended for machine clients (--id/--secret), which don't have an
-interactively logged-in user to restart them. The service runs
+interactively logged-in user to restart them. With --enrollment-key instead,
+the machine enrolls once now (or reuses the client an earlier enrollment with
+the same key made) and the service gets that client's credentials. The service runs
 'drivetek-connect up client --attach' on every platform (on Windows inside the
 service process itself).`,
+		PreRunE: func(cmd *cobra.Command, args []string) error {
+			if opts.EnrollmentKey == "" {
+				if opts.ID == "" || opts.Secret == "" {
+					return errors.New("pass --id and --secret, or --enrollment-key")
+				}
+				return nil
+			}
+			path, err := enrollment.FilePath()
+			if err != nil {
+				return err
+			}
+			name := opts.EnrollmentName
+			if name == "" {
+				name = enrollment.DefaultName()
+			}
+			creds, isNew, err := enrollment.Resolve(path, opts.Endpoint, opts.EnrollmentKey, name, enrollment.EnrollWithAPI)
+			if err != nil {
+				if creds.OlmID == "" {
+					return err
+				}
+				// The service keeps the credentials in its environment, so
+				// it runs; only a second install with this key would enroll
+				// again.
+				logger.Warning("%v", err)
+			}
+			if isNew {
+				logger.Success("Enrolled this machine as client %s in organization %s", creds.NiceID, creds.OrgID)
+			} else {
+				logger.Info("Using client %s, enrolled with this key on %s", creds.NiceID, creds.EnrolledAt)
+			}
+			opts.ID, opts.Secret = creds.OlmID, creds.Secret
+			if opts.OrgID == "" {
+				opts.OrgID = creds.OrgID
+			}
+			return nil
+		},
 		Run: func(cmd *cobra.Command, args []string) {
 			envVars := map[string]string{
 				"DRIVETEK_CONNECT_CLIENT_ID":     opts.ID,
@@ -74,8 +116,10 @@ service process itself).`,
 	cmd.Flags().StringVar(&opts.Secret, "secret", "", "Client secret")
 	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://p.aloqaili.xyz")
 	cmd.Flags().StringVar(&opts.OrgID, "org", "", "Organization ID")
-	cmd.MarkFlagRequired("id")
-	cmd.MarkFlagRequired("secret")
+	cmd.Flags().StringVar(&opts.EnrollmentKey, "enrollment-key", "", "Machine enrollment `key`, instead of --id and --secret: enroll this machine with it (once) and install the service with the client it makes")
+	cmd.Flags().StringVar(&opts.EnrollmentName, "enrollment-name", "", "Name of the machine client --enrollment-key makes (default: this host's name)")
+	cmd.MarkFlagsMutuallyExclusive("enrollment-key", "id")
+	cmd.MarkFlagsMutuallyExclusive("enrollment-key", "secret")
 	cmd.MarkFlagRequired("endpoint")
 
 	return cmd

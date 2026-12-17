@@ -38,6 +38,8 @@ const (
 type ClientUpCmdOpts struct {
 	ID                      string
 	Secret                  string
+	EnrollmentKey           string
+	EnrollmentName          string
 	Endpoint                string
 	OrgID                   string
 	MTU                     int
@@ -95,8 +97,14 @@ func ClientUpCmd() *cobra.Command {
 		Short: "Start a client connection",
 		Long: `Bring up a client tunneled connection.
 
-On Windows, only machine clients are supported: --id, --secret, and
---endpoint must all be passed explicitly. Interactive login isn't
+A machine can enroll itself instead of passing --id and --secret: with
+--enrollment-key (a machine enrollment key from the organization's
+Enrollment Keys page) and --endpoint, the first run makes its machine client
+on the server and keeps the credentials in the CLI's config directory; later
+runs with the same key reuse them.
+
+On Windows, only machine clients are supported: --id and --secret (or
+--enrollment-key) and --endpoint must all be passed explicitly. Interactive login isn't
 supported - use the desktop app for that. Without --attach, instead of a
 background process this installs the same service 'drivetek-connect service
 install client' would, with the settings resolved for this run, tails its
@@ -130,6 +138,11 @@ Windows service.`,
 				}
 			}
 
+			// A machine enrollment key stands in for --id and --secret.
+			if err := resolveEnrollmentKey(cmd, &opts); err != nil {
+				return err
+			}
+
 			// Fall back to the same environment variables read by the
 			// standalone olm client (see olm/config.go) for every other
 			// flag not explicitly set on the command line. This lets an
@@ -149,7 +162,7 @@ Windows service.`,
 			// and letting this command manage keyring/account credentials
 			// itself isn't implemented on Windows.
 			if runtime.GOOS == "windows" && (opts.ID == "" || opts.Secret == "" || opts.Endpoint == "") {
-				return errors.New("on Windows, --id, --secret, and --endpoint are required (only machine clients are supported, not interactive login)")
+				return errors.New("on Windows, --id and --secret (or --enrollment-key) and --endpoint are required (only machine clients are supported, not interactive login)")
 			}
 
 			if opts.Attached && opts.Silent {
@@ -180,6 +193,10 @@ Windows service.`,
 	// Optional flags - if not provided, will use config or create new OLM
 	cmd.Flags().StringVar(&opts.ID, "id", "", "Client ID (optional, will use user info if not provided)")
 	cmd.Flags().StringVar(&opts.Secret, "secret", "", "Client secret (optional, will use user info if not provided)")
+	cmd.Flags().StringVar(&opts.EnrollmentKey, "enrollment-key", "", "Machine enrollment `key`: make this machine's client with it on the first run, then reuse it (instead of --id and --secret; needs --endpoint). Also read from DRIVETEK_CONNECT_ENROLLMENT_KEY")
+	cmd.Flags().StringVar(&opts.EnrollmentName, "enrollment-name", "", "Name of the machine client --enrollment-key makes (default: this host's name)")
+	cmd.MarkFlagsMutuallyExclusive("enrollment-key", "id")
+	cmd.MarkFlagsMutuallyExclusive("enrollment-key", "secret")
 
 	// Optional flags
 	cmd.Flags().StringVar(&opts.OrgID, "org", "", "Organization ID (default: selected organization if logged in)")

@@ -20,6 +20,8 @@ drivetek-connect up [flags]
       --disable-jit                  Connect to every site when the tunnel comes up instead of one at a time on first use. Use this for batch work across many sites; by default the server connects sites just in time once a client has more sites than the organization's limit (default false)
       --disable-relay                Disable relay connections (default false)
       --endpoint string              Client endpoint (required if not logged in)
+      --enrollment-key key           Machine enrollment key: make this machine's client with it on the first run, then reuse it (instead of --id and --secret; needs --endpoint). Also read from DRIVETEK_CONNECT_ENROLLMENT_KEY
+      --enrollment-name string       Name of the machine client --enrollment-key makes (default: this host's name)
       --exit-node NICE-ID            Exit node NICE-ID to route all traffic through for this connection, overriding the exit node saved by 'drivetek-connect select exit-node'. Requires being logged in
       --exit-node-resource-id int    ID of the exit node resource the --exit-node-site-ids belong to, so changes to that resource are applied while connected
       --exit-node-site-ids ints      Site IDs to route all traffic through as an exit node (default: the exit node saved by 'drivetek-connect select exit-node', if any). Requires --exit-node-resource-id
