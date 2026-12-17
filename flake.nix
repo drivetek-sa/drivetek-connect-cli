@@ -42,7 +42,7 @@
 
           meta = with pkgs.lib; {
             description = "Drivetek Connect CLI";
-            homepage = "https://github.com/t1nk333r/drivetek-connect-cli";
+            homepage = "https://github.com/drivetek-sa/drivetek-connect-cli";
             license = licenses.unfree;
             maintainers = [];
             mainProgram = "drivetek-connect";
