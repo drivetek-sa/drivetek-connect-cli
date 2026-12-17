@@ -33,7 +33,7 @@ Based on Pangolin by Fossorial, Inc., AGPL-3.0 (<https://github.com/fosrl/cli>).
   | Windows MSI | "Pangolin CLI" by Fossorial, `Software\Fossorial\PangolinCLI`, `pangolin-cli.wxs` | "Drivetek Connect CLI" by Drivetek, `Software\Drivetek\DrivetekConnectCLI`, `drivetek-connect-cli.wxs`, new UpgradeCode and component GUIDs |
   | Temp files | `pangolin-ssh-key-*`, `pangolin-cli-update-*` | `drivetek-connect-cli-ssh-key-*`, `drivetek-connect-cli-update-*` |
   | Default tunnel interface | `pangolin` | `drivetek-cli` (the desktop app's is `Drivetek`) |
-  | Docker image | `fosrl/pangolin-cli` | `ghcr.io/t1nk333r/drivetek-connect-cli`, built locally only (`make docker-build`), never published |
+  | Docker image | `fosrl/pangolin-cli` | `ghcr.io/drivetek-sa/drivetek-connect-cli`, built locally only (`make docker-build`), never published |
   | Codex provider (`configure codex`) | `pangolin`, `PANGOLIN_API_KEY` | `drivetek-connect`, `DRIVETEK_CONNECT_API_KEY` |
 
   Environment variables the CLI reads: `DRIVETEK_CONNECT_CLIENT_ID`,
@@ -92,7 +92,7 @@ in its hints is the release in which the apps moved to these names.
 ## Updates
 
 - `drivetek-connect update` (Linux, macOS) asks GitHub for the latest
-  published release of `t1nk333r/drivetek-connect-cli`, downloads
+  published release of `drivetek-sa/drivetek-connect-cli`, downloads
   `drivetek-connect_<os>_<arch>` and `SHA256SUMS`, checks the binary against
   it and renames it over the running binary (run it with sudo when the binary
   is in `/usr/local/bin`). On Windows it downloads and checks
@@ -104,7 +104,7 @@ in its hints is the release in which the apps moved to these names.
 - `get-cli.sh` installs or updates from the same releases (the latest, or
   `--version 1.5`) and refuses a download that `SHA256SUMS` doesn't list or
   match:
-  `curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh`
+  `curl -fsSL https://raw.githubusercontent.com/drivetek-sa/drivetek-connect-cli/drivetek/get-cli.sh | sh`
 - A site (`up site`) updates itself: two minutes after start and every six
   hours it looks for a newer release, installs it as above and restarts
   (re-exec on Unix; under the Windows service host it exits and the host
@@ -116,7 +116,7 @@ in its hints is the release in which the apps moved to these names.
   (`cmd/up/site/selfupdate.go`). A `dev` build and the container image
   (`NEWT_SYSTEM_SUBSTRATE=CONTAINER`) don't update.
 - Every download goes through `internal/selfupdate`, which refuses any URL
-  outside `https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-*/`.
+  outside `https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-*/`.
 
 ## Versions
 
@@ -160,7 +160,7 @@ is newt's JSON (`{"endpoint": ..., "provisioningKey": ...}`, or the `id` and
 file the stock CLI or newt wrote works as it is.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/drivetek-sa/drivetek-connect-cli/drivetek/get-cli.sh | sudo sh
 sudo mkdir -p /etc/drivetek-connect-cli
 sudo install -m 600 /etc/pangolin/site.json /etc/drivetek-connect-cli/site.json
 sudo drivetek-connect service install site --config-file /etc/drivetek-connect-cli/site.json

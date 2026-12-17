@@ -42,7 +42,7 @@ func TestParseChecksums(t *testing.T) {
 
 func TestDownloadRefusesUnverifiable(t *testing.T) {
 	dir := t.TempDir()
-	base := "https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/"
+	base := "https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/"
 
 	// No SHA256SUMS: nothing is downloaded.
 	rel := &version.Release{Tag: "dtc-cli-1.4", Assets: map[string]string{
@@ -78,7 +78,7 @@ func (f fakeGitHub) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func TestInstall(t *testing.T) {
-	base := "https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.5/"
+	base := "https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.5/"
 	asset := version.CurrentAssetName()
 	newBinary := "#!/bin/sh\necho new\n"
 	sum := sha256.Sum256([]byte(newBinary))

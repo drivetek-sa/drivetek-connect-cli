@@ -1,7 +1,7 @@
 # To run a machine client. Fill in the client's ID and secret from the server.
 services:
   drivetek-connect-cli:
-    image: ghcr.io/t1nk333r/drivetek-connect-cli:latest
+    image: ghcr.io/drivetek-sa/drivetek-connect-cli:latest
     container_name: drivetek-connect-cli
     environment:
       - DRIVETEK_CONNECT_ENDPOINT=https://p.aloqaili.xyz

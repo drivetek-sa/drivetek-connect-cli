@@ -29,18 +29,18 @@ func TestIsReleaseURL(t *testing.T) {
 		url  string
 		want bool
 	}{
-		{"https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/drivetek-connect_linux_amd64", true},
-		{"https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/SHA256SUMS", true},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/drivetek-connect_linux_amd64", true},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/SHA256SUMS", true},
 		// What the stock server hands CLI sites.
 		{"https://github.com/fosrl/cli/releases/download/0.24.3/cli_linux_amd64", false},
 		{"https://static.example.net/cli/cli_linux_amd64", false},
 		// Lookalikes.
-		{"https://github.com/t1nk333r/drivetek-connect-cli-evil/releases/download/dtc-cli-1.4/x", false},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli-evil/releases/download/dtc-cli-1.4/x", false},
 		{"http://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/x", false},
-		{"https://github.com/t1nk333r/drivetek-connect-cli/releases/download/1.4/x", false},
-		{"https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/../x", false},
-		{"https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/x?y", false},
-		{"https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/", false},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/1.4/x", false},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/../x", false},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/x?y", false},
+		{"https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/", false},
 		{"", false},
 	} {
 		if got := IsReleaseURL(tc.url); got != tc.want {
@@ -66,12 +66,12 @@ func TestAssetName(t *testing.T) {
 }
 
 func TestParseRelease(t *testing.T) {
-	gr := githubRelease{TagName: "dtc-cli-1.4", HTMLURL: "https://github.com/t1nk333r/drivetek-connect-cli/releases/tag/dtc-cli-1.4"}
+	gr := githubRelease{TagName: "dtc-cli-1.4", HTMLURL: "https://github.com/drivetek-sa/drivetek-connect-cli/releases/tag/dtc-cli-1.4"}
 	gr.Assets = append(gr.Assets,
 		struct {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
-		}{"SHA256SUMS", "https://github.com/t1nk333r/drivetek-connect-cli/releases/download/dtc-cli-1.4/SHA256SUMS"},
+		}{"SHA256SUMS", "https://github.com/drivetek-sa/drivetek-connect-cli/releases/download/dtc-cli-1.4/SHA256SUMS"},
 		struct {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`

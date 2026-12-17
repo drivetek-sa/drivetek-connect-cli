@@ -15,7 +15,7 @@ import (
 const (
 	// Repo is the only place the CLI updates from: the GitHub releases of
 	// the Drivetek fork.
-	Repo = "t1nk333r/drivetek-connect-cli"
+	Repo = "drivetek-sa/drivetek-connect-cli"
 	// TagPrefix starts every release tag: dtc-cli-1.4 is version 1.4.
 	TagPrefix = "dtc-cli-"
 	// ChecksumsAsset lists the SHA-256 of every other asset of a release,
