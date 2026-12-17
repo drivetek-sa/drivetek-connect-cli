@@ -50,5 +50,5 @@ drivetek-connect up [flags]
 
 * [drivetek-connect](drivetek-connect.md)	 - Drivetek Connect CLI
 * [drivetek-connect up client](drivetek-connect_up_client.md)	 - Start a client connection
-* [drivetek-connect up site](drivetek-connect_up_site.md)	 - Start a site connection (Newt)
+* [drivetek-connect up site](drivetek-connect_up_site.md)	 - Start the site connector
 

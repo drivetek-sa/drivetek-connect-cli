@@ -1,6 +1,6 @@
 ## drivetek-connect service uninstall site
 
-Stop and remove the site (Newt) background service
+Stop and remove the site connector background service
 
 ```
 drivetek-connect service uninstall site [flags]

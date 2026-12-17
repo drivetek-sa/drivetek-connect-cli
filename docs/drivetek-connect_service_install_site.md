@@ -1,6 +1,6 @@
 ## drivetek-connect service install site
 
-Install and start the site (Newt) background service
+Install and start the site connector background service
 
 ### Synopsis
 

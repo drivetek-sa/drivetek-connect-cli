@@ -1,6 +1,6 @@
 ## drivetek-connect service status site
 
-Show the site (Newt) background service status
+Show the site connector background service status
 
 ```
 drivetek-connect service status site [flags]
