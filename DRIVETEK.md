@@ -176,6 +176,44 @@ with an `EnvironmentFile` that sets `CONFIG_FILE`. Without `CONFIG_FILE` or
 `--config-file` the site uses `~/.config/drivetek-connect-cli/site.json` of
 the user it runs as (`/root/...` under systemd).
 
+## Machine enrollment keys
+
+A machine client can enroll itself with a machine enrollment key instead of
+an ID and secret an admin copied over. An org admin makes the key on the
+server's Enrollment Keys page (Clients → Enrollment Keys), choosing the
+roles its machine clients hold. This needs Drivetek's server, which has the
+route `POST /api/v1/drivetek/client/enroll`; a stock server answers 404.
+
+```sh
+sudo drivetek-connect up client --endpoint https://connect.example.com \
+  --enrollment-key <key>                    # or DRIVETEK_CONNECT_ENROLLMENT_KEY
+sudo drivetek-connect service install client --endpoint https://connect.example.com \
+  --enrollment-key <key>
+```
+
+- **Once per server and key.** Each time a key is presented the server makes
+  a new machine client and uses the key once. So the CLI keeps what it gets
+  back (the client's olm ID and secret, org, niceId) in
+  `machine-enrollments.json` in its config directory, readable only by its
+  owner (`internal/enrollment`), and a later run with the same server and key
+  reuses it. A file that exists but can't be read stops the run rather than
+  enrolling again.
+- **`up client`.** `--enrollment-key` stands in for `--id` and `--secret`
+  (they can't be combined), needs `--endpoint`, and sets `--org` to the key's
+  organization unless one is given. `--enrollment-name` names the client
+  (default: the host name). The environment variable is ignored when
+  credentials are already given, so the detached subprocess, which gets
+  `--id` and `--secret` from its parent, never enrolls again.
+- **`service install client`.** Enrolls at install time (or reuses the kept
+  client) and writes that client's credentials into the service's
+  environment file, as `--id` and `--secret` do. The service itself never
+  sees the key.
+- **Under sudo** the config directory is the invoking user's (as for the
+  rest of the CLI). The credentials file is then root's; if the directory had
+  to be made, it's handed back to that user.
+- **If saving fails** after the server made the client, the run still
+  connects with it and warns that the next run with the key makes another.
+
 ## What keeps upstream names
 
 Only what `NAMING.md` allows: `LICENSE` and the attribution line; what the
