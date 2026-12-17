@@ -4,7 +4,7 @@ Update Drivetek Connect CLI to the latest version
 
 ### Synopsis
 
-Update Drivetek Connect CLI to the latest release on GitHub (t1nk333r/drivetek-connect-cli),
+Update Drivetek Connect CLI to the latest release on GitHub (drivetek-sa/drivetek-connect-cli),
 checked against the release's SHA256SUMS, replacing this binary in place.
 
 ```

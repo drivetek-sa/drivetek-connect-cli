@@ -15,7 +15,7 @@ const (
 )
 
 // downloadsURL is where the Drivetek Connect desktop app is released.
-const downloadsURL = "https://github.com/t1nk333r/drivetek-connect-desktop/releases"
+const downloadsURL = "https://github.com/drivetek-sa/drivetek-connect-desktop/releases"
 
 var registeredNotices = []Notice{
 	{
