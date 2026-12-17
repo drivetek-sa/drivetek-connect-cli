@@ -1,8 +1,8 @@
 #!/bin/sh
 
 # Install the Drivetek Connect CLI (drivetek-connect) from the GitHub releases
-# of t1nk333r/drivetek-connect-cli, checked against the release's SHA256SUMS.
-# Usage: curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh
+# of drivetek-sa/drivetek-connect-cli, checked against the release's SHA256SUMS.
+# Usage: curl -fsSL https://raw.githubusercontent.com/drivetek-sa/drivetek-connect-cli/drivetek/get-cli.sh | sh
 #
 # Options (pass after `sh -s --`, e.g. `... | sh -s -- --version 1.5`):
 #   --version <version>  Install a specific release (1.5 or dtc-cli-1.5)
@@ -19,7 +19,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 # GitHub repository info. Releases are tagged dtc-cli-X.Y.
-REPO="t1nk333r/drivetek-connect-cli"
+REPO="drivetek-sa/drivetek-connect-cli"
 TAG_PREFIX="dtc-cli-"
 CHECKSUMS_ASSET="SHA256SUMS"
 

@@ -44,7 +44,7 @@ endif
 
 # Builds the image locally; nothing publishes it.
 docker-build:
-	docker build --build-arg VERSION=$(VERSION) -t ghcr.io/t1nk333r/drivetek-connect-cli:latest .
+	docker build --build-arg VERSION=$(VERSION) -t ghcr.io/drivetek-sa/drivetek-connect-cli:latest .
 
 .PHONY: go-build-release \
         go-build-release-linux-arm64 go-build-release-linux-arm32-v7 \

@@ -39,7 +39,7 @@ Always check Windows and macOS still compile after touching shared code. CI
 - Companion mode depends on names the desktop and Apple forks own (sockets,
   pipes, folders, agent names in `internal/companion` and `internal/olm`).
   Change them only together with `NAMING.md` and those forks.
-- Updates download only release assets of `t1nk333r/drivetek-connect-cli`,
+- Updates download only release assets of `drivetek-sa/drivetek-connect-cli`,
   checked against `SHA256SUMS` (`internal/version/release.go`,
   `internal/selfupdate`). Never follow a server-sent download URL.
 - Per-OS code goes in `*_windows.go` / `*_unix.go` / `*_linux.go` /

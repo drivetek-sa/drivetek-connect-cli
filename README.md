@@ -14,11 +14,11 @@ Based on Pangolin by Fossorial, Inc., AGPL-3.0 ([fosrl/cli](https://github.com/f
 Linux and macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/t1nk333r/drivetek-connect-cli/drivetek/get-cli.sh | sh
+curl -fsSL https://raw.githubusercontent.com/drivetek-sa/drivetek-connect-cli/drivetek/get-cli.sh | sh
 ```
 
 Windows: run `drivetek-connect_windows_installer.msi` from the
-[releases](https://github.com/t1nk333r/drivetek-connect-cli/releases).
+[releases](https://github.com/drivetek-sa/drivetek-connect-cli/releases).
 
 Every download is checked against the release's `SHA256SUMS`.
 `drivetek-connect update` updates an installed copy from the same releases.
