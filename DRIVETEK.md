@@ -2,14 +2,14 @@
 
 Drivetek's fork of the upstream CLI ([fosrl/cli](https://github.com/fosrl/cli),
 AGPL-3.0, © Fossorial, Inc.) for Drivetek's self-hosted server at
-`p.aloqaili.xyz`. The binary is `drivetek-connect`. The `drivetek` branch
+`connect.aloqaili.xyz`. The binary is `drivetek-connect`. The `drivetek` branch
 carries the Drivetek commits on top of upstream; `main` follows upstream. The
 desktop, Android and Apple apps are the sibling forks
 `drivetek-connect-desktop`, `drivetek-connect-android` and
 `drivetek-connect-apple`; the umbrella repository `drivetek-connect` holds what
 they share, and its `NAMING.md` is the naming contract this fork follows.
 
-Based on Pangolin by Fossorial, Inc., AGPL-3.0 (<https://github.com/fosrl/cli>).
+Licensed under the AGPL-3.0 (`LICENSE`); no "Based on Pangolin" line (owner, 18 Dec 2026).
 
 ## What differs from upstream
 
@@ -43,9 +43,11 @@ Based on Pangolin by Fossorial, Inc., AGPL-3.0 (<https://github.com/fosrl/cli>).
   key, e.g. `DRIVETEK_CONNECT_CLI_LOG_LEVEL`), and internally
   `DRIVETEK_CONNECT_SUBPROCESS`, `DRIVETEK_CONNECT_CREDENTIALS_FROM_KEYRING`,
   `DRIVETEK_CONNECT_SERVICE_SUPERVISED`.
-- Default server `https://p.aloqaili.xyz`: `drivetek-connect login` offers
-  "Drivetek (p.aloqaili.xyz)" or "Self-hosted" with a URL, where upstream
-  offered Pangolin Cloud.
+- Default server `https://connect.aloqaili.xyz`: `drivetek-connect login` offers
+  "Drivetek (connect.aloqaili.xyz)" or "Self-hosted" with a URL, where upstream
+  offered Pangolin Cloud. The server stopped answering on its earlier name
+  `p.aloqaili.xyz` on 19 Dec 2026; a login saved under it has to sign in again
+  on `connect.aloqaili.xyz`.
 - What the server sees: device-login application name "Drivetek Connect CLI",
   olm agent "Drivetek Connect CLI", HTTP user agent
   `drivetek-connect-cli/<Drivetek version>`. A site (`up site`) still sends
@@ -216,7 +218,7 @@ sudo drivetek-connect service install client --endpoint https://connect.example.
 
 ## What keeps upstream names
 
-Only what `NAMING.md` allows: `LICENSE` and the attribution line; what the
+Only what `NAMING.md` allows: `LICENSE` and copyright notices; what the
 stock server or protocol defines (API paths, JSON fields, `p_session_token`,
 `X-CSRF-Token`, the `cli` agent type, the AI gateway's `pangolin-key-` virtual
 API key prefix in `cmd/configure`); and the upstream libraries

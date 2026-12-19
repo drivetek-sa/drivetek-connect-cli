@@ -4,7 +4,7 @@ services:
     image: ghcr.io/drivetek-sa/drivetek-connect-cli:latest
     container_name: drivetek-connect-cli
     environment:
-      - DRIVETEK_CONNECT_ENDPOINT=https://p.aloqaili.xyz
+      - DRIVETEK_CONNECT_ENDPOINT=https://connect.aloqaili.xyz
       - CLIENT_ID=<client id>
       - CLIENT_SECRET=<client secret>
     devices:

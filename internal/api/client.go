@@ -29,7 +29,7 @@ type ClientConfig struct {
 }
 
 // defaultBaseURL is Drivetek's server, used when no host is given.
-const defaultBaseURL = "https://p.aloqaili.xyz"
+const defaultBaseURL = "https://connect.aloqaili.xyz"
 
 // NewClient creates a new API client with the provided configuration
 func NewClient(config ClientConfig) (*Client, error) {

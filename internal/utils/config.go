@@ -5,7 +5,7 @@ import (
 )
 
 // DefaultHostname is Drivetek's server, the default for logins and API calls.
-const DefaultHostname = "https://p.aloqaili.xyz"
+const DefaultHostname = "https://connect.aloqaili.xyz"
 
 // FormatHostnameBaseURL returns the hostname formatted as a base URL (with protocol, without /api/v1).
 // This is useful for constructing URLs to the web interface.

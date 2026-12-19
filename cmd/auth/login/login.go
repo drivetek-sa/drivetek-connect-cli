@@ -365,7 +365,7 @@ func loginMain(cmd *cobra.Command, opts *LoginCmdOpts) error {
 				huh.NewSelect[HostingOption]().
 					Title("Select your hosting option").
 					Options(
-						huh.NewOption("Drivetek (p.aloqaili.xyz)", HostingOptionCloud),
+						huh.NewOption("Drivetek (connect.aloqaili.xyz)", HostingOptionCloud),
 						huh.NewOption("Self-hosted", HostingOptionSelfHosted),
 					).
 					Value(&hostingOption),

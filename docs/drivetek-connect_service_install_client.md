@@ -21,7 +21,7 @@ drivetek-connect service install client [flags]
 ### Options
 
 ```
-      --endpoint string          Server endpoint, e.g. https://p.aloqaili.xyz
+      --endpoint string          Server endpoint, e.g. https://connect.aloqaili.xyz
       --enrollment-key key       Machine enrollment key, instead of --id and --secret: enroll this machine with it (once) and install the service with the client it makes
       --enrollment-name string   Name of the machine client --enrollment-key makes (default: this host's name)
   -h, --help                     help for client

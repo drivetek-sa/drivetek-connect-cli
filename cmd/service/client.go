@@ -114,7 +114,7 @@ service process itself).`,
 
 	cmd.Flags().StringVar(&opts.ID, "id", "", "Client ID")
 	cmd.Flags().StringVar(&opts.Secret, "secret", "", "Client secret")
-	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://p.aloqaili.xyz")
+	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://connect.aloqaili.xyz")
 	cmd.Flags().StringVar(&opts.OrgID, "org", "", "Organization ID")
 	cmd.Flags().StringVar(&opts.EnrollmentKey, "enrollment-key", "", "Machine enrollment `key`, instead of --id and --secret: enroll this machine with it (once) and install the service with the client it makes")
 	cmd.Flags().StringVar(&opts.EnrollmentName, "enrollment-name", "", "Name of the machine client --enrollment-key makes (default: this host's name)")

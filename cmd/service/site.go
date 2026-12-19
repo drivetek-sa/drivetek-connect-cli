@@ -105,7 +105,7 @@ any that are set override the file's values.`,
 
 	cmd.Flags().StringVar(&opts.ID, "id", "", "Site ID (required unless --config-file is set)")
 	cmd.Flags().StringVar(&opts.Secret, "secret", "", "Site secret (required unless --config-file is set)")
-	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://p.aloqaili.xyz (required unless --config-file is set)")
+	cmd.Flags().StringVar(&opts.Endpoint, "endpoint", "", "Server endpoint, e.g. https://connect.aloqaili.xyz (required unless --config-file is set)")
 	cmd.Flags().StringVar(&opts.ConfigFile, "config-file", "", "Path to a newt config file passed through to 'drivetek-connect up site'")
 	cmd.Flags().BoolVar(&opts.DisableClients, "disable-clients", false, "Disable accepting client connections")
 	cmd.Flags().BoolVar(&opts.DisableSSH, "disable-ssh", false, "Disable SSH to this site through the server")

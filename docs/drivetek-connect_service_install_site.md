@@ -20,7 +20,7 @@ drivetek-connect service install site [flags]
       --config-file string   Path to a newt config file passed through to 'drivetek-connect up site'
       --disable-clients      Disable accepting client connections
       --disable-ssh          Disable SSH to this site through the server
-      --endpoint string      Server endpoint, e.g. https://p.aloqaili.xyz (required unless --config-file is set)
+      --endpoint string      Server endpoint, e.g. https://connect.aloqaili.xyz (required unless --config-file is set)
   -h, --help                 help for site
       --id string            Site ID (required unless --config-file is set)
       --secret string        Site secret (required unless --config-file is set)
