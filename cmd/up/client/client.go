@@ -988,7 +988,14 @@ func clientUpMain(cmd *cobra.Command, opts *ClientUpCmdOpts, extraArgs []string)
 		logger.Error("Error: failed to init olm: %v", err)
 		return err
 	}
-	defer olm.Close()
+	defer func() {
+		if !runWithin(stopTunnelTimeout, olm.Close) {
+			logger.Error("olm did not close within %v; the stacks of all goroutines follow", stopTunnelTimeout)
+			logGoroutineStacks()
+			// Close the socket so nothing reads this process's last status.
+			_ = olm.StopApi()
+		}
+	}()
 
 	// Only run ongoing fingerprint updates for user devices
 	if credentialsFromKeyring {
