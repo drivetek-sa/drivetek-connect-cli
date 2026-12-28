@@ -28,6 +28,9 @@
 
           vendorHash = "sha256-00YSmH18Mjm7e17cbTAPwWhCyFXldO5BKJRVYL5VzbM=";
 
+          # A module of its own (go.mod points there), not a package to build.
+          excludedPackages = ["third_party"];
+
           ldflags = [
             "-s"
             "-w"
