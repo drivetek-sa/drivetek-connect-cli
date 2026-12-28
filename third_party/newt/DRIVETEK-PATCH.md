@@ -65,3 +65,8 @@ without the mode (everything answers) and then with it (only the internet does).
    or gone: decide which side it belongs on.
 3. Look for new places that open connections (`grep -rn 'Dial\|ListenPacket'
    netstack2 newt clients`) and new `Config` fields, then run the tests above.
+
+## After any change to this folder
+
+`vendorHash` in `../../flake.nix` covers this code too. The `nix-build` check
+fails with the hash to put there.

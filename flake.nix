@@ -26,7 +26,7 @@
           version = pkgs.lib.removeSuffix "\n" (builtins.readFile ./UPSTREAM_VERSION);
           src = ./.;
 
-          vendorHash = "sha256-4T2E77KufNzthvsNQAFrlq9trSnjor+W6GtRE3bFAg8=";
+          vendorHash = "sha256-00YSmH18Mjm7e17cbTAPwWhCyFXldO5BKJRVYL5VzbM=";
 
           ldflags = [
             "-s"
