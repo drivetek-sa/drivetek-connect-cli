@@ -107,6 +107,16 @@ func (h *TCPHandler) InstallTCPHandler() error {
 			id  = r.ID()
 		)
 
+		// Drivetek: internet-only mode refuses with a RST instead of
+		// accepting and closing. The dialer checks again.
+		if h.proxyHandler != nil && h.proxyHandler.egress != nil {
+			if err := h.proxyHandler.egress.checkString(id.LocalAddress.String()); err != nil {
+				logger.Info("TCP Forwarder: Refused %s:%d: %v", id.LocalAddress, id.LocalPort, err)
+				r.Complete(true)
+				return
+			}
+		}
+
 		// Perform a TCP three-way handshake
 		ep, err = r.CreateEndpoint(&wq)
 		if err != nil {
@@ -150,7 +160,7 @@ func (h *TCPHandler) handleTCPConn(netstackConn *gonet.TCPConn, id stack.Transpo
 	// Protocol configured, hand the connection off to the HTTP handler which
 	// takes full ownership of the lifecycle (the defer close must not be
 	// installed before this point).
-	if (dstPort == 80 || dstPort == 443) && h.proxyHandler != nil && h.proxyHandler.httpHandler != nil {
+	if (dstPort == 80 || dstPort == 443) && h.proxyHandler != nil && h.proxyHandler.httpHandler != nil && h.proxyHandler.egress == nil {
 		srcAddr, _ := netip.ParseAddr(srcIP)
 		dstAddr, _ := netip.ParseAddr(dstIP)
 		rule := h.proxyHandler.subnetLookup.Match(srcAddr, dstAddr, dstPort, tcp.ProtocolNumber)
@@ -204,6 +214,10 @@ func (h *TCPHandler) handleTCPConn(netstackConn *gonet.TCPConn, id stack.Transpo
 
 	// Dial the actual target using standard net package
 	var d net.Dialer
+	if h.proxyHandler != nil && h.proxyHandler.egress != nil {
+		// Drivetek: internet-only mode
+		d = *h.proxyHandler.egress.dialer()
+	}
 	targetConn, err := d.DialContext(ctx, "tcp", targetAddr)
 	if err != nil {
 		logger.Info("TCP Forwarder: Failed to connect to %s: %v", targetAddr, err)
@@ -384,7 +398,17 @@ func (h *UDPHandler) handleUDPConn(netstackConn *gonet.UDPConn, id stack.Transpo
 	}
 
 	// Create unconnected UDP socket (so we can use WriteTo)
-	targetConn, err := net.ListenUDP("udp", nil)
+	var targetConn net.PacketConn
+	if h.proxyHandler != nil && h.proxyHandler.egress != nil {
+		// Drivetek: internet-only mode
+		if err := h.proxyHandler.egress.check(remoteUDPAddr.AddrPort().Addr()); err != nil {
+			logger.Info("UDP Forwarder: Refused %s: %v", targetAddr, err)
+			return
+		}
+		targetConn, err = h.proxyHandler.egress.listenUDP()
+	} else {
+		targetConn, err = net.ListenUDP("udp", nil)
+	}
 	if err != nil {
 		logger.Info("UDP Forwarder: Failed to create UDP socket: %v", err)
 		return
@@ -537,6 +561,14 @@ func (h *ICMPHandler) proxyPing(srcIP, originalDstIP, actualDstIP string, ident,
 	logger.Debug("ICMP Handler: Proxying ping from %s to %s (actual: %s), ident=%d, seq=%d",
 		srcIP, originalDstIP, actualDstIP, ident, seq)
 
+	// Drivetek: internet-only mode
+	if h.proxyHandler != nil && h.proxyHandler.egress != nil {
+		if err := h.proxyHandler.egress.checkString(actualDstIP); err != nil {
+			logger.Info("ICMP Handler: Refused %s: %v", actualDstIP, err)
+			return
+		}
+	}
+
 	// Try three methods in order: ip4:icmp -> udp4 -> ping command
 	// Track which method succeeded so we can handle identifier matching correctly
 	method, success := h.tryICMPMethods(actualDstIP, ident, seq, payload)
@@ -562,15 +594,31 @@ func (h *ICMPHandler) tryICMPMethods(actualDstIP string, ident, seq uint16, payl
 	if h.tryUnprivilegedICMP(actualDstIP, ident, seq, payload) {
 		return "unprivileged ICMP", true
 	}
+	if h.proxyHandler != nil && h.proxyHandler.egress != nil {
+		// Drivetek: the ping command can't be held to the physical interface.
+		return "", false
+	}
 	if h.tryPingCommand(actualDstIP, ident, seq, payload) {
 		return "ping command", true
 	}
 	return "", false
 }
 
+// listenPing opens a raw or an unprivileged ping socket.
+func (h *ICMPHandler) listenPing(raw bool) (net.PacketConn, error) {
+	if h.proxyHandler != nil && h.proxyHandler.egress != nil {
+		// Drivetek: internet-only mode
+		return h.proxyHandler.egress.listenICMP(raw)
+	}
+	if raw {
+		return icmp.ListenPacket("ip4:icmp", "0.0.0.0")
+	}
+	return icmp.ListenPacket("udp4", "0.0.0.0")
+}
+
 // tryRawICMP attempts to ping using raw ICMP sockets (requires CAP_NET_RAW or root)
 func (h *ICMPHandler) tryRawICMP(actualDstIP string, ident, seq uint16, payload []byte, ignoreIdent bool) bool {
-	conn, err := icmp.ListenPacket("ip4:icmp", "0.0.0.0")
+	conn, err := h.listenPing(true)
 	if err != nil {
 		logger.Debug("ICMP Handler: Raw ICMP socket not available: %v", err)
 		return false
@@ -583,7 +631,7 @@ func (h *ICMPHandler) tryRawICMP(actualDstIP string, ident, seq uint16, payload 
 
 // tryUnprivilegedICMP attempts to ping using unprivileged ICMP (requires ping_group_range configured)
 func (h *ICMPHandler) tryUnprivilegedICMP(actualDstIP string, ident, seq uint16, payload []byte) bool {
-	conn, err := icmp.ListenPacket("udp4", "0.0.0.0")
+	conn, err := h.listenPing(false)
 	if err != nil {
 		logger.Debug("ICMP Handler: Unprivileged ICMP socket not available: %v", err)
 		return false
@@ -596,7 +644,7 @@ func (h *ICMPHandler) tryUnprivilegedICMP(actualDstIP string, ident, seq uint16,
 }
 
 // sendAndReceiveICMP sends an ICMP echo request and waits for the reply
-func (h *ICMPHandler) sendAndReceiveICMP(conn *icmp.PacketConn, actualDstIP string, ident, seq uint16, payload []byte, isUnprivileged bool, ignoreIdent bool) bool {
+func (h *ICMPHandler) sendAndReceiveICMP(conn net.PacketConn, actualDstIP string, ident, seq uint16, payload []byte, isUnprivileged bool, ignoreIdent bool) bool {
 	// Build the ICMP echo request message
 	echoMsg := &icmp.Message{
 		Type: ipv4.ICMPTypeEcho,

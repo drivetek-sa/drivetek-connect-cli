@@ -127,6 +127,8 @@ type WireGuardService struct {
 	// enableTCPRACK turns gVisor's RACK loss detection back on in the
 	// client tunnel's netstack (--enable-tcp-rack).
 	enableTCPRACK bool
+	// internetOnly (Drivetek) limits clients to public internet addresses.
+	internetOnly bool
 	// Proxy manager for tunnel
 	TunnelIP string
 	// Shared bind and holepunch manager
@@ -258,6 +260,12 @@ func (s *WireGuardService) ReportRTT(seconds float64) {
 
 func (s *WireGuardService) SetOthertnet(tnet *netstack2.Net) {
 	s.othertnet = tnet
+}
+
+// SetInternetOnly (Drivetek) limits what clients reach to public internet
+// addresses. Call it before the tunnel comes up.
+func (s *WireGuardService) SetInternetOnly(v bool) {
+	s.internetOnly = v
 }
 
 // SetEnableTCPRACK sets whether the client tunnel's netstack keeps gVisor's
@@ -1000,6 +1008,7 @@ func (s *WireGuardService) ensureWireguardInterface(wgconfig WgConfig) error {
 			EnableUDPProxy:  true,
 			EnableICMPProxy: true,
 			EnableTCPRACK:   s.enableTCPRACK,
+			InternetOnly:    s.internetOnly,
 		},
 	)
 	if err != nil {

@@ -22,6 +22,7 @@ If ran with no subcommand, 'client' is passed.
 
 	cmd.AddCommand(client.ClientUpCmd())
 	cmd.AddCommand(site.SiteUpCmd())
+	cmd.AddCommand(site.ExitNodeUpCmd())
 
 	return cmd
 }

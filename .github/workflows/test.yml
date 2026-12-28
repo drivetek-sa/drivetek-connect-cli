@@ -38,6 +38,14 @@ jobs:
           go vet ./...
           go test ./...
 
+      - name: Test the internet-only mode of the vendored connector
+        working-directory: third_party/newt
+        run: |
+          go vet ./netstack2 ./clients ./newt ./websocket
+          go test ./netstack2 ./newt
+          go test -c -o "$RUNNER_TEMP/netstack2.test" ./netstack2
+          sudo NETNS_TEST=1 unshare -n "$RUNNER_TEMP/netstack2.test" -test.run TestInternetOnlyNetns -test.v
+
       - name: Vet for Windows and macOS
         run: |
           GOOS=windows go vet ./...

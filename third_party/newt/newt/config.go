@@ -52,6 +52,11 @@ type Config struct {
 	ProvisioningBlueprintFile string
 	UpdownScript              string
 
+	// InternetOnly (Drivetek) runs Newt as a device's exit node: clients
+	// reach public internet addresses only, and nothing else a site
+	// connector does is available. See internetonly.go.
+	InternetOnly bool
+
 	// Docker
 	DockerSocket                   string
 	DockerEnforceNetworkValidation bool
@@ -84,4 +89,7 @@ type Config struct {
 
 	// Callbacks
 	OnRestart func() error
+	// OnRejected (Drivetek) is called when the server no longer accepts the
+	// credentials; Newt then stops asking (websocket.Client.OnRejected).
+	OnRejected func(reason string)
 }

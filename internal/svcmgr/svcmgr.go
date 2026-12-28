@@ -12,8 +12,9 @@ import "context"
 // builds Specs) and the platform backends (which sometimes need to special-
 // case a specific service - see svcmgr_windows.go's client handling).
 const (
-	SiteServiceName   = "drivetek-connect-cli-site"
-	ClientServiceName = "drivetek-connect-cli-client"
+	SiteServiceName     = "drivetek-connect-cli-site"
+	ClientServiceName   = "drivetek-connect-cli-client"
+	ExitNodeServiceName = "drivetek-connect-cli-exit-node"
 )
 
 // SupervisedEnvVar is set in the environment of the `drivetek-connect up ...` child

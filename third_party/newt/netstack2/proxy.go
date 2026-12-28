@@ -139,6 +139,9 @@ type ProxyHandler struct {
 	httpRequestLogger *HTTPRequestLogger   // HTTP request logger for proxied HTTP/HTTPS requests
 	blocked           atomic.Bool          // when true, all new connections are dropped
 
+	// Drivetek: set in internet-only mode, see egress.go.
+	egress *internetEgress
+
 	// localAddrs are the addresses owned by the main netstack (the tunnel IP).
 	// Traffic addressed to them terminates on the main stack (wgtester, SSH,
 	// ...) and must never be proxied out to the host network, even when a
@@ -156,6 +159,9 @@ type ProxyHandlerOptions struct {
 	// EnableRACK turns gVisor's RACK loss detection back on in the proxy's
 	// stack; see configureTCP.
 	EnableRACK bool
+	// InternetOnly (Drivetek) limits the proxy to public internet addresses,
+	// reached through the physical interface. See egress.go.
+	InternetOnly bool
 }
 
 // NewProxyHandler creates a new proxy handler for promiscuous mode
@@ -189,6 +195,9 @@ func NewProxyHandler(options ProxyHandlerOptions) (*ProxyHandler, error) {
 	}
 	if err := configureTCP(handler.proxyStack, options.EnableRACK); err != nil {
 		return nil, err
+	}
+	if options.InternetOnly {
+		handler.egress = newInternetEgress()
 	}
 
 	// Initialize TCP handler if enabled. The HTTP handler piggybacks on the
@@ -254,6 +263,11 @@ func (p *ProxyHandler) AddSubnetRule(rule SubnetRule) {
 	if p == nil || !p.enabled {
 		return
 	}
+	// Drivetek: internet-only mode refuses a site connector's rules.
+	if p.egress != nil && !p.egress.allowsRule(rule) {
+		logger.Warn("Internet-only mode: ignoring a rule for %s that isn't plain forwarding", rule.DestPrefix)
+		return
+	}
 	p.subnetLookup.AddSubnet(rule)
 }
 
@@ -295,6 +309,18 @@ func (p *ProxyHandler) RemoveSubnetRule(sourcePrefix, destPrefix netip.Prefix, r
 func (p *ProxyHandler) ReplaceAllSubnetRules(rules []SubnetRule) {
 	if p == nil || !p.enabled {
 		return
+	}
+	// Drivetek: internet-only mode refuses a site connector's rules.
+	if p.egress != nil {
+		kept := make([]SubnetRule, 0, len(rules))
+		for _, rule := range rules {
+			if p.egress.allowsRule(rule) {
+				kept = append(kept, rule)
+			} else {
+				logger.Warn("Internet-only mode: ignoring a rule for %s that isn't plain forwarding", rule.DestPrefix)
+			}
+		}
+		rules = kept
 	}
 	p.subnetLookup.ReplaceAll(rules)
 }

@@ -178,6 +178,40 @@ with an `EnvironmentFile` that sets `CONFIG_FILE`. Without `CONFIG_FILE` or
 `--config-file` the site uses `~/.config/drivetek-connect-cli/site.json` of
 the user it runs as (`/root/...` under systemd).
 
+## This device as an exit node
+
+A device can offer itself to its organization as an exit node (the umbrella
+repository's `EXIT-NODES.md` is the contract with the server and the other
+apps). `select exit-node` is the other side: using one.
+
+- **`exit-node offer|stop|status|remove`** (`cmd/exitnode`) talk to
+  `/org/:orgId/drivetek/device-exit-node` as the signed-in user, for this
+  device. `offer` saves the credentials the server makes to
+  `~/.config/drivetek-connect-cli/exit-node.json` (0600), with the
+  organization and exit node they belong to, and asks for new ones when that
+  file is missing or is another offer's. `stop` keeps the approval. In companion
+  mode the desktop app owns this and the commands refuse. A stock server has no
+  such route (404), and our server answers the same for a device it doesn't know
+  in that organization; one message covers both. `status` also says when the
+  organization has stopped an approved exit node (`allowed` false).
+- **`up exit-node`** (`cmd/up/site/exitnode.go`) runs it: the site connector
+  with `InternetOnly` set after every flag, variable and file has been read, so
+  none of them can turn it off. When the server refuses its credentials (removed,
+  device blocked, or replaced), it stops asking, waits for `exit-node offer` to
+  write new ones and starts again with those. It needs no account and no root. It refuses to
+  start while this device itself uses an exit node.
+- **`service install exit-node`** runs that in the background as
+  `drivetek-connect-cli-exit-node`, pointed at the credentials file.
+- **Internet only.** People who use the exit node reach public addresses and
+  nothing else: not this device, its network or what its owner reaches through
+  the tunnel. The connector on the device enforces it, not the server; see
+  `third_party/newt/DRIVETEK-PATCH.md`, which also says how to refresh the
+  patched copy.
+
+On a stock server an administrator can create a site and an "Exit node" private
+resource on it by hand and run
+`drivetek-connect up exit-node --endpoint ... --id ... --secret ...`.
+
 ## Machine enrollment keys
 
 A machine client can enroll itself with a machine enrollment key instead of
@@ -241,4 +275,5 @@ Take an upstream release onto `drivetek` as the other forks do (umbrella
 `UPSTREAM.md`), then set `UPSTREAM_VERSION`. Expect conflicts in every file
 that imports the module (the import path) and in user-visible strings. After
 resolving, `git grep -n -i pangolin` should show only the names listed under
-"What keeps upstream names"; regenerate `docs/` with `make docs`.
+"What keeps upstream names"; regenerate `docs/` with `make docs`. When newt
+moves, refresh `third_party/newt` as its `DRIVETEK-PATCH.md` says.

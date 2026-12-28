@@ -83,6 +83,9 @@ func (n *Newt) handleConnect(ctx context.Context, msg websocket.WSMessage) {
 		regResult = "failure"
 		return
 	}
+	if n.config.InternetOnly {
+		wgData = internetOnlyWgData(wgData)
+	}
 	n.wgData = wgData
 
 	logger.Debug(fmtReceivedMsg, msg)
