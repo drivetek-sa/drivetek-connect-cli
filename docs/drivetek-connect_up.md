@@ -52,5 +52,6 @@ drivetek-connect up [flags]
 
 * [drivetek-connect](drivetek-connect.md)	 - Drivetek Connect CLI
 * [drivetek-connect up client](drivetek-connect_up_client.md)	 - Start a client connection
+* [drivetek-connect up exit-node](drivetek-connect_up_exit-node.md)	 - Run this device as an exit node
 * [drivetek-connect up site](drivetek-connect_up_site.md)	 - Start the site connector
 

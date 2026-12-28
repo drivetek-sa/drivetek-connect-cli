@@ -38,20 +38,21 @@ newt binary. Run 'drivetek-connect up site --help' to see them.`,
 		DisableFlagParsing: true,
 		SilenceUsage:       true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return run(cmd.Context(), args)
+			defaultConfigFile, err := defaultSiteConfigFile()
+			if err != nil {
+				return fmt.Errorf("failed to resolve default config file location: %w", err)
+			}
+			return run(cmd.Context(), args, defaultConfigFile, nil)
 		},
 	}
 
 	return cmd
 }
 
-func run(ctx context.Context, args []string) error {
+// run runs the connector until ctx ends. adjust, if given, has the last word on
+// the settings the flags, environment and config file add up to.
+func run(ctx context.Context, args []string, defaultConfigFile string, adjust func(*newtpkg.Config)) error {
 	newtLogger.Init(nil)
-
-	defaultConfigFile, err := defaultSiteConfigFile()
-	if err != nil {
-		return fmt.Errorf("failed to resolve default config file location: %w", err)
-	}
 
 	// "cli" is the agent type the server defines for CLI sites; the agent
 	// version is the upstream CLI release, as the stock CLI reports it.
@@ -67,7 +68,11 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("configuration error: %w", err)
 	}
 
-	if cfg.UseNativeMainInterface {
+	if adjust != nil {
+		adjust(&cfg)
+	}
+
+	if cfg.UseNativeMainInterface && !cfg.InternetOnly {
 		if err := permissions.CheckNativeInterfacePermissions(); err != nil {
 			return fmt.Errorf("insufficient permissions for native main tunnel interface: %w", err)
 		}

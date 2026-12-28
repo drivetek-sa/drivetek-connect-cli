@@ -21,6 +21,7 @@ func UpCmd() *cobra.Command {
 
 	cmd.AddCommand(client.ClientUpCmd())
 	cmd.AddCommand(site.SiteUpCmd())
+	cmd.AddCommand(site.ExitNodeUpCmd())
 
 	return cmd
 }

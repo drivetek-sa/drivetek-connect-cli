@@ -28,6 +28,9 @@ func (n *Newt) handleSync(msg websocket.WSMessage) {
 		return
 	}
 	n.client.ClearConfigStale()
+	if n.config.InternetOnly {
+		syncData = internetOnlySyncData(syncData)
+	}
 
 	logger.Debug("Sync data received: TCP targets=%d, UDP targets=%d, health check targets=%d",
 		len(syncData.Targets.TCP), len(syncData.Targets.UDP), len(syncData.HealthCheckTargets))

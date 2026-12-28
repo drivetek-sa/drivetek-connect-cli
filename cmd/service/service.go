@@ -11,17 +11,17 @@ import "github.com/spf13/cobra"
 
 // ServiceCmd returns the `service` command tree:
 //
-//	drivetek-connect service install site|client
-//	drivetek-connect service uninstall site|client
-//	drivetek-connect service status site|client
-//	drivetek-connect service logs site|client
+//	drivetek-connect service install site|client|exit-node
+//	drivetek-connect service uninstall site|client|exit-node
+//	drivetek-connect service status site|client|exit-node
+//	drivetek-connect service logs site|client|exit-node
 func ServiceCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "service",
-		Short: "Manage background services that keep a site or client running persistently",
-		Long: `Install, remove, and monitor background services that run 'drivetek-connect up site'
-or 'drivetek-connect up client' persistently, restarting them automatically if they
-crash or the machine reboots.
+		Short: "Manage background services that keep a site, client or exit node running persistently",
+		Long: `Install, remove, and monitor background services that run 'drivetek-connect up site',
+'drivetek-connect up client' or 'drivetek-connect up exit-node' persistently,
+restarting them automatically if they crash or the machine reboots.
 
 Backed by systemd on Linux, launchd on macOS, and a Windows Service on
 Windows. Must be run as root (Linux/macOS) or from an elevated prompt
@@ -45,6 +45,7 @@ func installCmd() *cobra.Command {
 
 	cmd.AddCommand(siteInstallCmd())
 	cmd.AddCommand(clientInstallCmd())
+	cmd.AddCommand(exitNodeInstallCmd())
 
 	return cmd
 }
@@ -57,6 +58,7 @@ func uninstallCmd() *cobra.Command {
 
 	cmd.AddCommand(siteUninstallCmd())
 	cmd.AddCommand(clientUninstallCmd())
+	cmd.AddCommand(exitNodeUninstallCmd())
 
 	return cmd
 }
@@ -69,6 +71,7 @@ func statusCmd() *cobra.Command {
 
 	cmd.AddCommand(siteStatusCmd())
 	cmd.AddCommand(clientStatusCmd())
+	cmd.AddCommand(exitNodeStatusCmd())
 
 	return cmd
 }
@@ -81,6 +84,7 @@ func logsCmd() *cobra.Command {
 
 	cmd.AddCommand(siteLogsCmd())
 	cmd.AddCommand(clientLogsCmd())
+	cmd.AddCommand(exitNodeLogsCmd())
 
 	return cmd
 }

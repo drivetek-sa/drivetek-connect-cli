@@ -8,6 +8,7 @@ WORKDIR /app
 
 # Copy go mod and sum files
 COPY go.mod go.sum ./
+COPY third_party/newt/go.mod third_party/newt/go.sum ./third_party/newt/
 
 # Download all dependencies
 RUN go mod download

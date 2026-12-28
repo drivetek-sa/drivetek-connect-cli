@@ -1,12 +1,12 @@
 ## drivetek-connect service
 
-Manage background services that keep a site or client running persistently
+Manage background services that keep a site, client or exit node running persistently
 
 ### Synopsis
 
-Install, remove, and monitor background services that run 'drivetek-connect up site'
-or 'drivetek-connect up client' persistently, restarting them automatically if they
-crash or the machine reboots.
+Install, remove, and monitor background services that run 'drivetek-connect up site',
+'drivetek-connect up client' or 'drivetek-connect up exit-node' persistently,
+restarting them automatically if they crash or the machine reboots.
 
 Backed by systemd on Linux, launchd on macOS, and a Windows Service on
 Windows. Must be run as root (Linux/macOS) or from an elevated prompt

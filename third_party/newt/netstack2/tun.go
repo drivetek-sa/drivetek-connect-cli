@@ -63,6 +63,9 @@ type NetTunOptions struct {
 	// EnableTCPRACK turns gVisor's RACK loss detection back on. It is off by
 	// default; see configureTCP.
 	EnableTCPRACK bool
+	// InternetOnly (Drivetek) limits the proxies to public internet
+	// addresses. See egress.go.
+	InternetOnly bool
 }
 
 // CreateNetTUN creates a new TUN device with netstack and TCP, UDP and ICMP
@@ -102,6 +105,8 @@ func CreateNetTUNWithOptions(localAddresses, dnsServers []netip.Addr, mtu int, o
 			EnableICMP: options.EnableICMPProxy,
 			MTU:        mtu,
 			EnableRACK: options.EnableTCPRACK,
+
+			InternetOnly: options.InternetOnly,
 		})
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to create proxy handler: %v", err)

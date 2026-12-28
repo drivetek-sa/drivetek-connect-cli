@@ -16,6 +16,7 @@ import (
 	configcmd "github.com/t1nk333r/drivetek-connect-cli/cmd/config"
 	"github.com/t1nk333r/drivetek-connect-cli/cmd/configure"
 	"github.com/t1nk333r/drivetek-connect-cli/cmd/down"
+	"github.com/t1nk333r/drivetek-connect-cli/cmd/exitnode"
 	"github.com/t1nk333r/drivetek-connect-cli/cmd/list"
 	"github.com/t1nk333r/drivetek-connect-cli/cmd/logs"
 	"github.com/t1nk333r/drivetek-connect-cli/cmd/resetdns"
@@ -86,6 +87,7 @@ func RootCommand(initResources bool) (*cobra.Command, error) {
 		cmd.AddCommand(watchdogCmd)
 	}
 
+	cmd.AddCommand(exitnode.ExitNodeCmd())
 	cmd.AddCommand(service.ServiceCmd())
 	cmd.AddCommand(ssh.SSHCmd())
 	cmd.AddCommand(scp.SCPCmd())
@@ -121,6 +123,10 @@ func commandNeedsAuthInit(cmd *cobra.Command) bool {
 	// it takes its own id/secret/endpoint and never needs a Drivetek Connect
 	// account or the companion daemon.
 	if cmd.Name() == "site" && commandHasAncestor(cmd, "up") {
+		return false
+	}
+	// `up exit-node` is the same connector, with an exit node's credentials.
+	if cmd.Name() == "exit-node" && commandHasAncestor(cmd, "up") {
 		return false
 	}
 	// `service` installs/manages systemd units and always takes its own

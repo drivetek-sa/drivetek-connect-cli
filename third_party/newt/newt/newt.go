@@ -88,6 +88,9 @@ type Newt struct {
 // client, generates WireGuard keys, and starts the auth daemon if enabled.
 // Callers should invoke Start after any additional setup (telemetry, etc.).
 func Init(ctx context.Context, cfg Config) (*Newt, error) {
+	if cfg.InternetOnly {
+		cfg = internetOnlyConfig(cfg)
+	}
 	n := &Newt{config: cfg}
 
 	// Metric-recording calls throughout the websocket/proxy/tunnel code are
@@ -226,6 +229,12 @@ func (n *Newt) Start(ctx context.Context) {
 	}, n.config.EnforceHealthcheckCert)
 
 	n.registerHandlers(ctx)
+	if n.config.InternetOnly {
+		n.client.RetainHandlers(internetOnlyMessages...)
+	}
+	if n.config.OnRejected != nil {
+		n.client.OnRejected(n.config.OnRejected)
+	}
 
 	if err := n.client.Connect(); err != nil {
 		logger.Fatal("Failed to connect to server: %v", err)

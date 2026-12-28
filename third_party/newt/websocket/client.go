@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -67,6 +68,7 @@ type Client struct {
 	processingWg        sync.WaitGroup // WaitGroup to wait for message processing to complete
 	justProvisioned     bool           // Set to true when provisionIfNeeded exchanges a key for permanent credentials
 	consecutiveFailures atomic.Int32   // Counts consecutive connection failures for log suppression
+	onRejected          func(reason string) // Drivetek: see OnRejected
 }
 
 type ClientOption func(*Client)
@@ -371,6 +373,22 @@ func (c *Client) RegisterHandler(messageType string, handler MessageHandler) {
 	c.handlers[messageType] = handler
 }
 
+// RetainHandlers (Drivetek) drops every handler but those of the given message
+// types.
+func (c *Client) RetainHandlers(messageTypes ...string) {
+	keep := make(map[string]bool, len(messageTypes))
+	for _, t := range messageTypes {
+		keep[t] = true
+	}
+	c.handlersMux.Lock()
+	defer c.handlersMux.Unlock()
+	for t := range c.handlers {
+		if !keep[t] {
+			delete(c.handlers, t)
+		}
+	}
+}
+
 func (c *Client) getToken() (string, error) {
 	// Parse the base URL to ensure we have the correct hostname
 	baseURL, err := url.Parse(c.baseURL)
@@ -468,6 +486,9 @@ func (c *Client) getToken() (string, error) {
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 			telemetry.IncReconnect(ctx, c.config.ID, "client", telemetry.ReasonAuthError)
 		}
+		if rejection := parseRejection(resp.StatusCode, body); rejection != nil {
+			return "", rejection
+		}
 		return "", fmt.Errorf("failed to get token with status code: %d, body: %s", resp.StatusCode, string(body))
 	}
 
@@ -547,6 +568,7 @@ func classifyWSDisconnect(err error) (result, reason string) {
 const consecutiveFailureThreshold = 3
 
 func (c *Client) connectWithRetry() {
+	rejections := 0
 	for {
 		select {
 		case <-c.done:
@@ -555,6 +577,13 @@ func (c *Client) connectWithRetry() {
 			err := c.establishConnection()
 			if err != nil {
 				n := c.consecutiveFailures.Add(1)
+				var rejection *rejectedError
+				if !errors.As(err, &rejection) {
+					rejections = 0
+				} else if rejections++; rejections >= rejectionLimit && c.onRejected != nil {
+					c.onRejected(rejection.message)
+					return
+				}
 				if n >= consecutiveFailureThreshold {
 					logger.Error("Failed to connect: %v. Retrying in %v...", err, c.reconnectInterval)
 				} else {
