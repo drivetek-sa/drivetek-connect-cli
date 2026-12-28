@@ -6,6 +6,9 @@ on:
     paths:
       - go.mod
       - go.sum
+      # Its code is part of what vendorHash covers.
+      - "third_party/**"
+      - flake.nix
 
 jobs:
   nix-build:
