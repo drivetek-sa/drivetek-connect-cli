@@ -4,7 +4,8 @@ name: Drivetek release
 # GitHub releases, the only place the CLI updates from.
 #
 # Push a tag named dtc-cli-X.Y: the Drivetek Connect version all the Drivetek
-# apps share and release together (dtc-cli-1.4, dtc-cli-1.5...). The fosrl/cli
+# apps share and release together (dtc-cli-1.4, dtc-cli-1.5...). A three-part tag
+# dtc-cli-X.Y.Z is a CLI-only patch within the X.Y line (dtc-cli-1.8.1). The fosrl/cli
 # release the branch is rebased on is in UPSTREAM_VERSION and shows beside it
 # ("1.4 - 0.24.3").
 #
@@ -34,10 +35,11 @@ on:
   push:
     tags:
       - "dtc-cli-[0-9]+.[0-9]+"
+      - "dtc-cli-[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to build (dtc-cli-X.Y, e.g. dtc-cli-1.4)"
+        description: "Existing tag to build (dtc-cli-X.Y, or a CLI-only patch dtc-cli-X.Y.Z, e.g. dtc-cli-1.8.1)"
         required: true
         type: string
       publish:
@@ -64,20 +66,24 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      msi: ${{ steps.version.outputs.msi }}
     steps:
       - name: Check the tag is a Drivetek release version
         id: version
         run: |
           set -eu
-          if ! printf '%s' "$TAG" | grep -Eq '^dtc-cli-[0-9]+\.[0-9]+$'; then
-            echo "Invalid tag: $TAG (expected dtc-cli-X.Y, the Drivetek version all the apps share)" >&2; exit 1
+          if ! printf '%s' "$TAG" | grep -Eq '^dtc-cli-[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "Invalid tag: $TAG (expected dtc-cli-X.Y, the Drivetek version all the apps share, or dtc-cli-X.Y.Z for a CLI-only patch)" >&2; exit 1
           fi
           version="${TAG#dtc-cli-}"
-          # The MSI's major and minor must be <= 255.
-          IFS=. read -r a b <<< "$version"
-          if [ "$a" -gt 255 ] || [ "$b" -gt 255 ]; then
-            echo "Version part out of range: $version" >&2; exit 1
-          fi
+          # The MSI's major and minor must be <= 255. It gets X.Y as X.Y.0.
+          IFS=. read -r a b c <<< "$version"
+          for part in "$a" "$b" "${c:-0}"; do
+            if [ "$part" -gt 255 ]; then
+              echo "Version part out of range: $version" >&2; exit 1
+            fi
+          done
+          echo "msi=$a.$b.${c:-0}" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   test:
@@ -140,6 +146,7 @@ jobs:
         shell: pwsh
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      MSI_VERSION: ${{ needs.check.outputs.msi }}
       EXE: bin/drivetek-connect_windows_amd64.exe
       MSI: bin/drivetek-connect_windows_installer.msi
       WXS: drivetek-connect-cli.wxs
@@ -199,8 +206,8 @@ jobs:
 
       - name: Build MSI
         run: |
-          # MSI versions have three parts: 1.4 is 1.4.0.
-          wix build -arch x64 -d "Version=$env:VERSION.0" -d "BuildDir=bin" -o $env:MSI $env:WXS
+          # MSI versions have three parts: 1.4 is 1.4.0, a patch keeps its own.
+          wix build -arch x64 -d "Version=$env:MSI_VERSION" -d "BuildDir=bin" -o $env:MSI $env:WXS
           if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
 
       - name: Sign the MSI

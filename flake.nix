@@ -26,7 +26,10 @@
           version = pkgs.lib.removeSuffix "\n" (builtins.readFile ./UPSTREAM_VERSION);
           src = ./.;
 
-          vendorHash = "sha256-4T2E77KufNzthvsNQAFrlq9trSnjor+W6GtRE3bFAg8=";
+          vendorHash = "sha256-Hq2KWc3+HgB/zBhxUz2D3cD7SSyJdsYZTODb39LwVbI=";
+
+          # A module of its own (go.mod points there), not a package to build.
+          excludedPackages = ["third_party"];
 
           ldflags = [
             "-s"

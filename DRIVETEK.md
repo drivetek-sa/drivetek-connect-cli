@@ -136,10 +136,13 @@ CLI; the HTTP user agent carries the Drivetek version.
 git tag dtc-cli-1.5 && git push origin dtc-cli-1.5
 ```
 
+A three-part tag (`dtc-cli-1.8.1`) is a patch of the CLI alone within the X.Y line;
+the other apps stay at X.Y. Installed CLIs compare the numbers part by part.
+
 `drivetek-release.yml` vets and tests, builds
 `drivetek-connect_<os>_<arch>[.exe]` for linux amd64, arm64, arm32 (ARMv7),
 arm32v6, riscv64, darwin amd64, arm64 and windows amd64 (upstream's set), the
-MSI `drivetek-connect_windows_installer.msi` (version `X.Y.0`), writes
+MSI `drivetek-connect_windows_installer.msi` (version `X.Y.0`, or the patch's own `X.Y.Z`), writes
 `SHA256SUMS`, and publishes the GitHub release "Drivetek Connect CLI 1.5 -
 0.24.3", marked latest, which is what installed CLIs and `get-cli.sh` see. A
 manual run with "publish" off makes a prerelease that nothing updates to.
