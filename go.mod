@@ -172,4 +172,6 @@ require (
 //
 // replace github.com/fosrl/olm => ../olm
 
-// replace github.com/fosrl/newt => ../newt
+// Drivetek: the connector with one fix. See third_party/newt/DRIVETEK-PATCH.md;
+// refresh the copy when bumping newt above.
+replace github.com/fosrl/newt => ./third_party/newt

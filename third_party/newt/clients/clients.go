@@ -147,6 +147,9 @@ type WireGuardService struct {
 	// connection blocking: when true, all new incoming connections are dropped
 	blocked atomic.Bool
 
+	// running (Drivetek) is the address the clients' tunnel is up with, if it is.
+	running netip.Addr
+
 	// certs resolves TLSCertID references on incoming Targets to their PEM
 	// cert/key material. Replaced wholesale on every full sync.
 	certs   map[string]CertPair
@@ -603,12 +606,22 @@ func (s *WireGuardService) handleConfig(msg websocket.WSMessage) {
 		s.stopGetConfig = nil
 	}
 
+	// Drivetek: the connection ended before the main tunnel was up, so the server
+	// was asked again. A second tunnel would close the socket of the first one for
+	// good (WireGuard closes it before it opens it), so the first one stays.
+	_, tunnelIP, _ := normalizeInterfaceAddress(config.IpAddress)
+	if s.running.IsValid() && s.running == tunnelIP {
+		s.Sync(config.Peers, config.Targets, config.ClientIdentities)
+		return
+	}
+
 	// Ensure the WireGuard interface and peers are configured
 	if err := s.ensureWireguardInterface(config); err != nil {
 		logger.Error("Failed to ensure WireGuard interface: %v", err)
 		logger.Error("Clients functionality will be disabled until the interface can be created")
 		return
 	}
+	s.running = tunnelIP
 
 	if err := s.ensureWireguardPeers(config.Peers); err != nil {
 		logger.Error("Failed to ensure WireGuard peers: %v", err)
