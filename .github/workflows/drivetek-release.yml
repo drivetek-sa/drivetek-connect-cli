@@ -57,8 +57,9 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
-  # Tag pushes always publish; a manual run publishes only when asked.
-  PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+  # This patch release starts as a prerelease, which installed CLIs ignore; it is marked latest
+  # by hand (gh release edit) once the sites run it. A manual run publishes when asked.
+  PUBLISH: ${{ github.event_name != 'push' && inputs.publish }}
 
 jobs:
   check:
